@@ -1,0 +1,194 @@
+{
+ "status": "OK",
+ "result": [
+  {
+   "contestId": 2279,
+   "contestName": "Codeforces Round 1133 (Div. 1)",
+   "handle": "k1r1t0",
+   "rank": 1,
+   "ratingUpdateTimeSeconds": 1794071100,
+   "oldRating": 2798,
+   "newRating": 3019
+  },
+  {
+   "contestId": 2279,
+   "contestName": "Codeforces Round 1133 (Div. 1)",
+   "handle": "tourist",
+   "rank": 2,
+   "ratingUpdateTimeSeconds": 1794071100,
+   "oldRating": 3382,
+   "newRating": 3408
+  },
+  {
+   "contestId": 2279,
+   "contestName": "Codeforces Round 1133 (Div. 1)",
+   "handle": "harurun4635",
+   "rank": 28,
+   "ratingUpdateTimeSeconds": 1794071100,
+   "oldRating": 2544,
+   "newRating": 2600
+  },
+  {
+   "contestId": 2279,
+   "contestName": "Codeforces Round 1133 (Div. 1)",
+   "handle": "maomao90",
+   "rank": 55,
+   "ratingUpdateTimeSeconds": 1794071100,
+   "oldRating": 2302,
+   "newRating": 2379
+  },
+  {
+   "contestId": 2279,
+   "contestName": "Codeforces Round 1133 (Div. 1)",
+   "handle": "jr_zch",
+   "rank": 82,
+   "ratingUpdateTimeSeconds": 1794071100,
+   "oldRating": 2234,
+   "newRating": 2302
+  },
+  {
+   "contestId": 2279,
+   "contestName": "Codeforces Round 1133 (Div. 1)",
+   "handle": "VesselinMarkovich",
+   "rank": 108,
+   "ratingUpdateTimeSeconds": 1794071100,
+   "oldRating": 2425,
+   "newRating": 2421
+  },
+  {
+   "contestId": 2279,
+   "contestName": "Codeforces Round 1133 (Div. 1)",
+   "handle": "FISHER_",
+   "rank": 135,
+   "ratingUpdateTimeSeconds": 1794071100,
+   "oldRating": 2193,
+   "newRating": 2233
+  },
+  {
+   "contestId": 2279,
+   "contestName": "Codeforces Round 1133 (Div. 1)",
+   "handle": "Mohammad_Hacker",
+   "rank": 162,
+   "ratingUpdateTimeSeconds": 1794071100,
+   "oldRating": 2017,
+   "newRating": 2093
+  },
+  {
+   "contestId": 2279,
+   "contestName": "Codeforces Round 1133 (Div. 1)",
+   "handle": "pythos",
+   "rank": 189,
+   "ratingUpdateTimeSeconds": 1794071100,
+   "oldRating": 1968,
+   "newRating": 2043
+  },
+  {
+   "contestId": 2279,
+   "contestName": "Codeforces Round 1133 (Div. 1)",
+   "handle": "wjyhz",
+   "rank": 216,
+   "ratingUpdateTimeSeconds": 1794071100,
+   "oldRating": 2252,
+   "newRating": 2233
+  },
+  {
+   "contestId": 2279,
+   "contestName": "Codeforces Round 1133 (Div. 1)",
+   "handle": "Alex239",
+   "rank": 243,
+   "ratingUpdateTimeSeconds": 1794071100,
+   "oldRating": 2213,
+   "newRating": 2191
+  },
+  {
+   "contestId": 2279,
+   "contestName": "Codeforces Round 1133 (Div. 1)",
+   "handle": "Ra16bit",
+   "rank": 269,
+   "ratingUpdateTimeSeconds": 1794071100,
+   "oldRating": 2168,
+   "newRating": 2145
+  },
+  {
+   "contestId": 2279,
+   "contestName": "Codeforces Round 1133 (Div. 1)",
+   "handle": "destrikes",
+   "rank": 296,
+   "ratingUpdateTimeSeconds": 1794071100,
+   "oldRating": 1927,
+   "newRating": 1956
+  },
+  {
+   "contestId": 2279,
+   "contestName": "Codeforces Round 1133 (Div. 1)",
+   "handle": "ali2005_syr",
+   "rank": 323,
+   "ratingUpdateTimeSeconds": 1794071100,
+   "oldRating": 2008,
+   "newRating": 2000
+  },
+  {
+   "contestId": 2279,
+   "contestName": "Codeforces Round 1133 (Div. 1)",
+   "handle": "10000point",
+   "rank": 350,
+   "ratingUpdateTimeSeconds": 1794071100,
+   "oldRating": 2130,
+   "newRating": 2082
+  },
+  {
+   "contestId": 2279,
+   "contestName": "Codeforces Round 1133 (Div. 1)",
+   "handle": "Svemit",
+   "rank": 377,
+   "ratingUpdateTimeSeconds": 1794071100,
+   "oldRating": 2164,
+   "newRating": 2099
+  },
+  {
+   "contestId": 2279,
+   "contestName": "Codeforces Round 1133 (Div. 1)",
+   "handle": "horiseun",
+   "rank": 404,
+   "ratingUpdateTimeSeconds": 1794071100,
+   "oldRating": 2005,
+   "newRating": 1958
+  },
+  {
+   "contestId": 2279,
+   "contestName": "Codeforces Round 1133 (Div. 1)",
+   "handle": "aastik231205",
+   "rank": 430,
+   "ratingUpdateTimeSeconds": 1794071100,
+   "oldRating": 2115,
+   "newRating": 2037
+  },
+  {
+   "contestId": 2279,
+   "contestName": "Codeforces Round 1133 (Div. 1)",
+   "handle": "LaRagde",
+   "rank": 457,
+   "ratingUpdateTimeSeconds": 1794071100,
+   "oldRating": 2164,
+   "newRating": 2069
+  },
+  {
+   "contestId": 2279,
+   "contestName": "Codeforces Round 1133 (Div. 1)",
+   "handle": "Marionette_",
+   "rank": 484,
+   "ratingUpdateTimeSeconds": 1794071100,
+   "oldRating": 2262,
+   "newRating": 2330
+  },
+  {
+   "contestId": 2279,
+   "contestName": "Codeforces Round 1133 (Div. 1)",
+   "handle": "persiann",
+   "rank": 484,
+   "ratingUpdateTimeSeconds": 1794071100,
+   "oldRating": 2003,
+   "newRating": 2046
+  }
+ ]
+}

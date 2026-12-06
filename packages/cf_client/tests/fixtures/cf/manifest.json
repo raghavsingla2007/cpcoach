@@ -1,0 +1,70 @@
+{
+ "recorded_at": "2026-12-06T14:01:33+00:00",
+ "recorder": "packages/cf_client/scripts/record_fixtures.py",
+ "files": {
+  "user.info.json": {
+   "method": "user.info",
+   "params": {
+    "handles": "tourist"
+   },
+   "http_status": 200,
+   "raw_result_len": 1,
+   "trim": "none"
+  },
+  "user.status.json": {
+   "method": "user.status",
+   "params": {
+    "handle": "tourist",
+    "from": "1",
+    "count": "500"
+   },
+   "http_status": 200,
+   "raw_result_len": 500,
+   "trim": "one submission per (participantType, verdict, rated, gym); max 14",
+   "handcrafted": "result[0]: in-queue copy of result[1] (no verdict, zeroed resources)"
+  },
+  "user.rating.json": {
+   "method": "user.rating",
+   "params": {
+    "handle": "tourist"
+   },
+   "http_status": 200,
+   "raw_result_len": 311,
+   "trim": "first 8 (contiguous)"
+  },
+  "problemset.problems.json": {
+   "method": "problemset.problems",
+   "params": {},
+   "http_status": 200,
+   "raw_result_len": null,
+   "trim": "edge-case problems (unrated, untagged, points, sub-index) + matching statistics"
+  },
+  "contest.ratingChanges.json": {
+   "method": "contest.ratingChanges",
+   "params": {
+    "contestId": "2279"
+   },
+   "http_status": 200,
+   "raw_result_len": 511,
+   "trim": "20 ranks spread evenly over the standings + tourist"
+  },
+  "contest.list.json": {
+   "method": "contest.list",
+   "params": {
+    "gym": "false"
+   },
+   "http_status": 200,
+   "raw_result_len": 2175,
+   "trim": "upcoming, one finished per type, running (if any), and the ratingChanges contest"
+  },
+  "user.info.not_found.json": {
+   "method": "user.info",
+   "params": {
+    "handles": "no_such_user_37015d819b"
+   },
+   "http_status": 400,
+   "raw_result_len": null,
+   "trim": "none"
+  }
+ }
+}

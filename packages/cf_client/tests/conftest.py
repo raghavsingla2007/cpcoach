@@ -1,7 +1,12 @@
 from __future__ import annotations
 
 import asyncio
+import json
+from functools import cache
+from pathlib import Path
+from typing import Any
 
+import httpx
 import pytest
 
 
@@ -27,3 +32,28 @@ class FakeClock:
 @pytest.fixture
 def clock() -> FakeClock:
     return FakeClock()
+
+
+# ----------------------------------------------------------------- recorded CF fixtures
+FIXTURES_DIR = Path(__file__).parent / "fixtures" / "cf"
+
+
+@cache
+def _manifest() -> dict[str, Any]:
+    data: dict[str, Any] = json.loads((FIXTURES_DIR / "manifest.json").read_text("utf-8"))
+    return data
+
+
+def fixture_meta(name: str) -> dict[str, Any]:
+    """Manifest entry for a recorded fixture (method, params, http_status, trim notes)."""
+    meta: dict[str, Any] = _manifest()["files"][name]
+    return meta
+
+
+def fixture_body(name: str) -> Any:
+    return json.loads((FIXTURES_DIR / name).read_text("utf-8"))
+
+
+def fixture_response(name: str) -> httpx.Response:
+    """Replay a recorded fixture with the HTTP status Codeforces originally returned."""
+    return httpx.Response(fixture_meta(name)["http_status"], json=fixture_body(name))

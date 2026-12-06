@@ -1,0 +1,246 @@
+{
+ "status": "OK",
+ "result": {
+  "problems": [
+   {
+    "contestId": 2294,
+    "index": "F",
+    "name": "Homecoming",
+    "type": "PROGRAMMING",
+    "points": 2750.0,
+    "tags": [
+     "dfs and similar",
+     "dp",
+     "implementation",
+     "trees"
+    ]
+   },
+   {
+    "contestId": 2294,
+    "index": "E",
+    "name": "Magnetic",
+    "type": "PROGRAMMING",
+    "points": 2250.0,
+    "tags": [
+     "constructive algorithms",
+     "dfs and similar",
+     "dp",
+     "graphs",
+     "greedy",
+     "shortest paths",
+     "trees"
+    ]
+   },
+   {
+    "contestId": 2294,
+    "index": "D",
+    "name": "Drama",
+    "type": "PROGRAMMING",
+    "points": 2000.0,
+    "tags": [
+     "bitmasks",
+     "brute force",
+     "dfs and similar",
+     "dp"
+    ]
+   },
+   {
+    "contestId": 2294,
+    "index": "C",
+    "name": "Double Split Experiment",
+    "type": "PROGRAMMING",
+    "points": 1500.0,
+    "tags": [
+     "brute force",
+     "data structures",
+     "dp",
+     "math"
+    ]
+   },
+   {
+    "contestId": 2294,
+    "index": "B",
+    "name": "Koshary II",
+    "type": "PROGRAMMING",
+    "points": 1000.0,
+    "tags": [
+     "constructive algorithms",
+     "math"
+    ]
+   },
+   {
+    "contestId": 2211,
+    "index": "H",
+    "name": "Median Deletion",
+    "type": "PROGRAMMING",
+    "points": 4000.0,
+    "rating": 3500,
+    "tags": []
+   },
+   {
+    "contestId": 2294,
+    "index": "A",
+    "name": "Domino String",
+    "type": "PROGRAMMING",
+    "points": 500.0,
+    "tags": [
+     "greedy"
+    ]
+   },
+   {
+    "contestId": 2290,
+    "index": "G2",
+    "name": "Lakeside Trail (Hard Version)",
+    "type": "PROGRAMMING",
+    "tags": [
+     "binary search",
+     "dp",
+     "greedy",
+     "math"
+    ]
+   },
+   {
+    "contestId": 2214,
+    "index": "J",
+    "name": "Special Problem",
+    "type": "PROGRAMMING",
+    "tags": [
+     "*special",
+     "brute force",
+     "games",
+     "interactive"
+    ]
+   },
+   {
+    "contestId": 2279,
+    "index": "F",
+    "name": "The Stones of Nim",
+    "type": "PROGRAMMING",
+    "points": 3000.0,
+    "rating": 3400,
+    "tags": [
+     "bitmasks",
+     "graphs",
+     "greedy"
+    ]
+   },
+   {
+    "contestId": 2285,
+    "index": "A",
+    "name": "Composite Permutation",
+    "type": "PROGRAMMING",
+    "points": 500.0,
+    "rating": 800,
+    "tags": [
+     "constructive algorithms",
+     "math"
+    ]
+   },
+   {
+    "contestId": 2292,
+    "index": "H",
+    "name": "Missed Call",
+    "type": "PROGRAMMING",
+    "tags": [
+     "dp",
+     "graphs",
+     "trees"
+    ]
+   },
+   {
+    "contestId": 2292,
+    "index": "G",
+    "name": "Soft Memories",
+    "type": "PROGRAMMING",
+    "tags": [
+     "greedy",
+     "sortings"
+    ]
+   },
+   {
+    "contestId": 2292,
+    "index": "F",
+    "name": "Pink-Black",
+    "type": "PROGRAMMING",
+    "tags": [
+     "constructive algorithms",
+     "dfs and similar",
+     "dsu",
+     "graphs"
+    ]
+   }
+  ],
+  "problemStatistics": [
+   {
+    "contestId": 2294,
+    "index": "F",
+    "solvedCount": 105
+   },
+   {
+    "contestId": 2294,
+    "index": "E",
+    "solvedCount": 393
+   },
+   {
+    "contestId": 2294,
+    "index": "D",
+    "solvedCount": 1688
+   },
+   {
+    "contestId": 2294,
+    "index": "C",
+    "solvedCount": 5508
+   },
+   {
+    "contestId": 2294,
+    "index": "B",
+    "solvedCount": 8344
+   },
+   {
+    "contestId": 2294,
+    "index": "A",
+    "solvedCount": 9687
+   },
+   {
+    "contestId": 2292,
+    "index": "H",
+    "solvedCount": 450
+   },
+   {
+    "contestId": 2292,
+    "index": "G",
+    "solvedCount": 942
+   },
+   {
+    "contestId": 2292,
+    "index": "F",
+    "solvedCount": 1298
+   },
+   {
+    "contestId": 2290,
+    "index": "G2",
+    "solvedCount": 1881
+   },
+   {
+    "contestId": 2285,
+    "index": "A",
+    "solvedCount": 11022
+   },
+   {
+    "contestId": 2279,
+    "index": "F",
+    "solvedCount": 167
+   },
+   {
+    "contestId": 2214,
+    "index": "J",
+    "solvedCount": 3783
+   },
+   {
+    "contestId": 2211,
+    "index": "H",
+    "solvedCount": 136
+   }
+  ]
+ }
+}
