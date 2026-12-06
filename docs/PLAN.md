@@ -236,7 +236,10 @@ Contest problems are *assigned*. Practice, virtual and upsolve problems are *cho
   - **B2 heuristic**: weak-tag weight × Gaussian(d_p − (R_u + 100), σ = 150). B2 is also the cold-start fallback in production.
 - **Ranker**: LightGBM `lambdarank` (eval at NDCG@10), grouped by query, float32. A small hyperparameter grid is tuned on validation only. **Test is used once** for the reported numbers.
 - **Metrics**: **NDCG@10, Recall@10**, and candidate recall, with **95% bootstrap CIs over users** (1,000 resamples). The **paired** bootstrap CI of the difference LTR − B2 is reported. Slices by rating band. One ablation without skill features.
-- **Gate** (`make export-model`): the export fails unless the CI lower bound of LTR − B2 NDCG@10 is greater than 0. If the gate fails, the app ships with **B2 as the default** and the model card says so honestly.
+- **Gate** (`make export-model`): the gate passes only if the paired-bootstrap CI lower bound of LTR − B2 NDCG@10 is greater than 0.
+  - The export **always** writes `skill.json`, `feature_spec.json`, `problem_stats.parquet` and `metadata.json`. `metadata.json` records `gate_passed` (true/false) and the gate metrics (LTR and B2 NDCG@10, the paired difference and its CI).
+  - A failed gate skips **only** `ranker.txt`, and any stale `ranker.txt` is removed.
+  - If the gate fails, the app ships with **B2 as the default** and the model card says so honestly (see §5.7).
 - **Caveats** stated on the model card:
   - The label is a proxy for "productive practice", not causal rating gain.
   - Exposure/popularity bias, which is why B1 is reported.
@@ -251,12 +254,18 @@ Contest problems are *assigned*. Practice, virtual and upsolve problems are *cho
 | Few attempts in a tag | Shrinkage keeps θ_tag ≈ R_u, with a high σ shown in the UI |
 
 ### 5.7 Serving
-- The bundle in `apps/api/models/` contains `ranker.txt`, `skill.json` (τ, h, b_ctx), `feature_spec.json`, `problem_stats.parquet` and `metadata.json` (crawl date, snapshot hash, git SHA, metrics, split dates).
+- The bundle in `apps/api/models/` always contains `skill.json` (τ, h, b_ctx), `feature_spec.json`, `problem_stats.parquet` and `metadata.json` (crawl date, snapshot hash, git SHA, metrics, split dates, `gate_passed`, gate metrics). It contains `ranker.txt` only if the gate passed (§5.5).
 - It is loaded once at startup, and its sha256 is logged.
 - A list is computed on first request per (handle, day): load the handle's attempts and ratings from Neon, run `core.candidates`, `core.features`, predict, take the top 10, and attach reasons via `core.reasons`.
 - Example reason: "Weak tag **dp** (θ 1420 ± 90) · est. solve chance 46% · upsolve from Round #…".
 - Targets: under 1.5 s compute, under 300 ms when cached.
 - The `/today` page can toggle **Model vs Heuristic**; both lists are stored.
+- **Gate-failed mode.** This applies if `ranker.txt` is absent **or** `metadata.json` has `gate_passed: false`:
+  - The API serves **B2 as the default strategy**. A request with `strategy=ltr` returns the B2 list, with `strategy: "baseline"` and `fallback_reason: "gate_failed"` in the response.
+  - `GET /model` reports `gate_passed: false`.
+  - The web app **hides the Model/Heuristic toggle**.
+  - The model card states that the gate failed and shows the gate metrics.
+  - The skill model, features and reasons still work as normal.
 
 ### 5.8 Contest features
 - **`core.rating`** implements the Codeforces rating update: seeds via Elo win probabilities, the geometric mean of seed and rank, binary search for the needed rating, and the sum-zero and top-group adjustments.
