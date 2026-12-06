@@ -1,0 +1,15 @@
+[project]
+name = "cpcoach-cf-client"
+version = "0.1.0"
+description = "Typed async Codeforces API client with a process-wide rate limiter and retries."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "httpx>=0.28",
+    "pydantic>=2.10",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.13,<0.14.0"]
+build-backend = "uv_build"

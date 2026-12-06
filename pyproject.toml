@@ -28,12 +28,16 @@ select = [
   "T20",      # no print (use structlog)
 ]
 
+[tool.ruff.lint.isort]
+known-first-party = ["cpcoach_cf_client", "cpcoach_core", "cpcoach_api", "cpcoach_ml"]
+
 [tool.ruff.lint.per-file-ignores]
 "**/tests/**" = ["T20"]
 
 # --------------------------------------------------------------------------- mypy
 [tool.mypy]
 python_version = "3.12"
+plugins = ["pydantic.mypy"]
 warn_unused_configs = true
 warn_unused_ignores = true
 warn_redundant_casts = true
@@ -58,3 +62,15 @@ no_implicit_reexport = true
 [tool.pytest.ini_options]
 testpaths = ["packages/*/tests", "apps/api/tests", "ml/tests"]
 addopts = ["--import-mode=importlib", "-ra", "--strict-markers"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+# ------------------------------------------------------------- dev tooling (uv)
+[dependency-groups]
+dev = [
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "respx>=0.23.1",
+    "ruff>=0.17.6",
+]
