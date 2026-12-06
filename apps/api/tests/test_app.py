@@ -142,3 +142,20 @@ def test_settings_read_env_names(monkeypatch: pytest.MonkeyPatch) -> None:
     s = Settings(_env_file=None)  # type: ignore[call-arg]
     assert s.cors_origins == ["https://x.test", "https://y.test"]
     assert (s.git_sha, s.log_level, s.cf_min_interval_seconds) == ("deadbee", "DEBUG", 2.5)
+
+
+def test_git_sha_falls_back_to_render_git_commit(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("GIT_SHA", raising=False)
+    monkeypatch.setenv("RENDER_GIT_COMMIT", "0123456789abcdef")
+    assert Settings(_env_file=None).git_sha == "0123456789abcdef"  # type: ignore[call-arg]
+
+
+def test_explicit_git_sha_wins_over_render(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("GIT_SHA", "explicit")
+    monkeypatch.setenv("RENDER_GIT_COMMIT", "0123456789abcdef")
+    assert Settings(_env_file=None).git_sha == "explicit"  # type: ignore[call-arg]
+
+
+def test_port_from_render_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("PORT", "10000")
+    assert Settings(_env_file=None).port == 10000  # type: ignore[call-arg]

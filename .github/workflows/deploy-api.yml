@@ -1,0 +1,79 @@
+# Deploy the API to Render (PLAN.md §8). Render auto-deploy is off; this is the only deploy path.
+#
+# Needs:
+#   secrets.RENDER_DEPLOY_HOOK_URL  Render service > Settings > Deploy Hook (never printed)
+#   vars.API_BASE_URL               e.g. https://cpcoach-api.onrender.com (no trailing slash)
+#
+# TODO(task 8): run only after CI passes (workflow_run on ci.yml, or a needs: on a CI job).
+# TODO(task 10): `alembic upgrade head` against Neon (DATABASE_URL secret) before the hook.
+name: deploy-api
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/api/**"
+      - "packages/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - "ml/pyproject.toml"
+      - ".dockerignore"
+      - "render.yaml"
+      - ".github/workflows/deploy-api.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-api
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      API_BASE_URL: ${{ vars.API_BASE_URL }}
+    steps:
+      - name: Check configuration
+        env:
+          DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$DEPLOY_HOOK" ]; then
+            echo "::error::Secret RENDER_DEPLOY_HOOK_URL is not set"; exit 1
+          fi
+          if [ -z "$API_BASE_URL" ]; then
+            echo "::error::Repository variable API_BASE_URL is not set"; exit 1
+          fi
+
+      - name: Trigger Render deploy hook for this commit
+        env:
+          DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          # The hook URL already has ?key=...; deploy exactly this commit with &ref=<sha>.
+          # Only the HTTP status is printed: never the URL, never curl's verbose output.
+          status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+            --max-time 60 --request POST "${DEPLOY_HOOK}&ref=${GITHUB_SHA}" 2>/dev/null) || {
+            echo "::error::Deploy hook request failed (network error)"; exit 1; }
+          echo "Deploy hook responded with HTTP $status"
+          case "$status" in
+            200|202) ;;  # 202: another deploy in progress; polling below still waits for our SHA
+            *) echo "::error::Deploy hook returned HTTP $status"; exit 1 ;;
+          esac
+
+      - name: Wait for /api/v1/health to report this commit
+        run: |
+          # Free instances build slowly and cold-start in ~1 min: poll for up to 25 minutes.
+          deadline=$(( $(date +%s) + 25 * 60 ))
+          while [ "$(date +%s)" -lt "$deadline" ]; do
+            body=$(curl --silent --max-time 90 "${API_BASE_URL}/api/v1/health" || true)
+            sha=$(printf '%s' "$body" | jq -r '.git_sha // empty' 2>/dev/null || true)
+            if [ "$sha" = "$GITHUB_SHA" ]; then
+              echo "Deployed: $body"; exit 0
+            fi
+            echo "Live git_sha=${sha:-unreachable}; waiting for ${GITHUB_SHA}"
+            sleep 20
+          done
+          echo "::error::Timed out waiting for git_sha ${GITHUB_SHA} on ${API_BASE_URL}"
+          exit 1

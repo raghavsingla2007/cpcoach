@@ -126,6 +126,7 @@ name = "cpcoach-api"
 version = "0.1.0"
 source = { editable = "apps/api" }
 dependencies = [
+    { name = "cpcoach-cf-client" },
     { name = "fastapi" },
     { name = "pydantic-settings" },
     { name = "structlog" },
@@ -134,6 +135,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
+    { name = "cpcoach-cf-client", editable = "packages/cf_client" },
     { name = "fastapi", specifier = ">=0.165.2" },
     { name = "pydantic-settings", specifier = ">=2.16.4" },
     { name = "structlog", specifier = ">=26.1.0" },

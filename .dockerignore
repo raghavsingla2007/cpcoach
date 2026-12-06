@@ -1,0 +1,25 @@
+# Docker build context = repo root (render.yaml: dockerContext "."). Allowlist: send only what
+# apps/api/Dockerfile copies. Add new paths here when the image needs them (packages/core,
+# apps/api/models/).
+*
+!pyproject.toml
+!uv.lock
+!apps/api/pyproject.toml
+!apps/api/src/
+!packages/cf_client/pyproject.toml
+!packages/cf_client/README.md
+!packages/cf_client/src/
+!ml/pyproject.toml
+
+# Never in the image, even inside allowed paths.
+**/.env
+**/.env.*
+**/__pycache__/
+**/*.py[cod]
+**/.pytest_cache/
+**/.mypy_cache/
+**/.ruff_cache/
+**/.venv/
+**/node_modules/
+**/.DS_Store
+ml/data/

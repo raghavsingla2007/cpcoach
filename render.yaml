@@ -1,0 +1,23 @@
+# Render Blueprint for the CPCoach API (PLAN.md §1, §8, §9). Free plan only; never add a card.
+# Deploys happen only via the deploy hook called by .github/workflows/deploy-api.yml.
+services:
+  - type: web
+    name: cpcoach-api
+    runtime: docker
+    plan: free # 0.1 CPU / 512 MB; sleeps when idle
+    region: singapore # cannot be changed after creation
+    branch: main
+    autoDeployTrigger: "off" # replaces the deprecated `autoDeploy: false`
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/v1/health
+    envVars:
+      # PORT and RENDER_GIT_COMMIT (-> git_sha) are injected by Render.
+      - key: LOG_FORMAT
+        value: json
+      - key: LOG_LEVEL
+        value: INFO
+      # Strict allowlist, comma-separated. The Vercel production URL is added in task 34.
+      - key: CORS_ORIGINS
+        value: http://localhost:3000
+      # DATABASE_URL (Neon, sync: false) is added in task 10.

@@ -8,17 +8,22 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Annotated, Literal
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import AliasChoices, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_file=".env", env_file_encoding="utf-8", extra="ignore", populate_by_name=True
+    )
 
     # --- server
     host: str = "127.0.0.1"
-    port: int = Field(default=8000, ge=1, le=65535)
-    git_sha: str = "dev"
+    port: int = Field(default=8000, ge=1, le=65535)  # Render injects PORT
+    # GIT_SHA wins if set; on Render it falls back to RENDER_GIT_COMMIT (set at runtime).
+    git_sha: str = Field(
+        default="dev", validation_alias=AliasChoices("GIT_SHA", "RENDER_GIT_COMMIT")
+    )
 
     # --- logging
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"

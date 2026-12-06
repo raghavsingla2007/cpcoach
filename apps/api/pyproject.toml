@@ -5,6 +5,7 @@ description = "CPCoach REST API (FastAPI): sync, analytics, skills, recommendati
 license = "MIT"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "cpcoach-cf-client",
     "fastapi>=0.165.2",
     "pydantic-settings>=2.16.4",
     "structlog>=26.1.0",
@@ -14,3 +15,6 @@ dependencies = [
 [build-system]
 requires = ["uv_build>=0.13.13,<0.14.0"]
 build-backend = "uv_build"
+
+[tool.uv.sources]
+cpcoach-cf-client = { workspace = true }
