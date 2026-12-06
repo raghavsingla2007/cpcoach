@@ -3,9 +3,9 @@
 # under one uv.lock and holds shared tool configuration. Each member has its own pyproject.toml.
 
 [tool.uv.workspace]
-# apps/api and packages/* are picked up by the globs as they are created.
-# `ml` is added explicitly in roadmap task 5. apps/web is a Node project, not a uv member.
-members = ["apps/*", "packages/*"]
+# apps/api and packages/* are picked up by the globs as they are created; `ml` is listed
+# explicitly. apps/web is a Node project, not a uv member.
+members = ["apps/*", "packages/*", "ml"]
 exclude = ["apps/web"]
 
 # --------------------------------------------------------------------------- ruff
@@ -44,7 +44,7 @@ warn_redundant_casts = true
 check_untyped_defs = true
 no_implicit_optional = true
 strict_equality = true
-mypy_path = ["packages/cf_client/src", "packages/core/src"]
+mypy_path = ["packages/cf_client/src", "packages/core/src", "ml/src"]
 explicit_package_bases = true
 
 # Shared packages are type-checked strictly (CLAUDE.md: strict for packages/*).
@@ -57,6 +57,11 @@ disallow_any_generics = true
 disallow_untyped_decorators = true
 warn_return_any = true
 no_implicit_reexport = true
+
+# PyYAML ships no type stubs (types-PyYAML is not a dependency).
+[[tool.mypy.overrides]]
+module = ["yaml"]
+ignore_missing_imports = true
 
 # ------------------------------------------------------------------------- pytest
 [tool.pytest.ini_options]

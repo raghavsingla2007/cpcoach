@@ -67,6 +67,7 @@ class CodeforcesClient:
         limiter: AsyncRateLimiter | None = None,
         http_client: httpx.AsyncClient | None = None,
         timeout: float = DEFAULT_TIMEOUT_SECONDS,
+        read_timeout: float | None = None,
         user_agent: str = DEFAULT_USER_AGENT,
         max_attempts: int = 4,
         backoff_base: float = 1.0,
@@ -79,7 +80,8 @@ class CodeforcesClient:
         self.limiter = limiter if limiter is not None else AsyncRateLimiter()
         self._owns_http = http_client is None
         self._http = http_client or httpx.AsyncClient(
-            timeout=timeout,
+            # ``read_timeout`` overrides only the read phase (large ratedList/user.status bodies).
+            timeout=httpx.Timeout(timeout, read=read_timeout if read_timeout else timeout),
             headers={"User-Agent": user_agent, "Accept": "application/json"},
         )
         self._base_url = base_url.rstrip("/")
@@ -155,6 +157,14 @@ class CodeforcesClient:
         """``contest.ratingChanges``: every rated participant's change for one contest."""
         result = await self._call("contest.ratingChanges", {"contestId": str(contest_id)})
         return self._parse("contest.ratingChanges", _RATING_CHANGES, result)
+
+    async def call_raw(self, method: str, params: Mapping[str, str] | None = None) -> Any:
+        """Call any method and return its ``result`` payload as decoded JSON, unvalidated.
+
+        Same limiter, retries and error mapping as the typed methods. Used by the training
+        crawler, which stores responses verbatim so no field is lost before the dataset build.
+        """
+        return await self._call(method, params or {})
 
     # ------------------------------------------------------------------ internals
     async def _call(self, method: str, params: Mapping[str, str]) -> Any:

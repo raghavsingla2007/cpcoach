@@ -167,12 +167,13 @@ Connection: Neon's **direct** (non-pooled) endpoint with asyncpg. If the pooler 
 - A generic `User-Agent` names the project and links to the public repo URL.
 
 ### Training-data crawl (Day 1 evening, overnight)
-1. `user.ratedList?activeOnly=false` (1 call). Filter to users with ≥ 10 rated contests who were online within the last 6 months. Take a **stratified sample of about 3,000 users** across rating bands, oversampling 1200–2100, with a fixed seed.
-2. `user.status` per user: 3,000 calls × 2.1 s ≈ **1.75 h**.
-3. `contest.list`, then `contest.ratingChanges` for every rated contest since 2019 (~700 calls ≈ 25 min). This supplies sampled users' rating histories as of any time, and full participant pools for validating the rating formula.
-4. `problemset.problems` (1 call).
+1. `user.ratedList?activeOnly=false` (1 call): the sampling frame.
+2. `contest.list` (1 call), then `contest.ratingChanges` for **every finished non-gym contest since 2019** (~1,000 calls ≈ 40 min; `contest.list` does not say which contests are rated, so unrated ones return no changes and are recorded as skipped). This supplies sampled users' rating histories as of any time, and full participant pools for validating the rating formula. It runs before sampling because `user.ratedList` has no contest count.
+3. Sample: filter to users with **≥ 10 rated contests, counted from the step-2 rating changes** (contests since 2019 only), who were online within the last 6 months. Take a **stratified sample of about 3,000 users** across rating bands, oversampling 1200–2100, with a fixed seed. The sample is saved to disk so a resumed crawl uses the same handles.
+4. `user.status` per sampled user: 3,000 calls × 2.1 s ≈ **1.75 h**.
+5. `problemset.problems` (1 call).
 
-Total is about **2.2–2.5 h**, run overnight with a buffer.
+Total is about **2.5–3 h**, run overnight with a buffer.
 
 **Before the overnight run:**
 - Run a **dry run first**: `make crawl ARGS="--limit 20"` (or `cpcoach-ml crawl --limit 20`). The `--limit N` flag crawls only N sampled users and a few contests into a separate `ml/data/raw-dryrun/` directory. Then run `make dataset` on it to confirm parsing, checkpointing and resume work end to end.

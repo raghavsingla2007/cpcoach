@@ -9,7 +9,7 @@ HAS_WEB := $(wildcard $(WEB_DIR)/package.json)
 # Python source roots that exist so far (members are added task by task).
 PY_SRC  := $(wildcard packages/*/src apps/api/src ml/src)
 
-.PHONY: help setup lint fmt typecheck test clean
+.PHONY: help setup lint fmt typecheck test crawl crawl-dry clean
 
 help: ## List available targets
 	@grep -hE '^[a-zA-Z0-9_-]+:.*## ' $(MAKEFILE_LIST) | \
@@ -44,6 +44,14 @@ endif
 
 test: ## Run all Python test suites
 	uv run pytest
+
+# Training-data crawl (PLAN.md §4). Resumable: rerun the same command after Ctrl+C / sleep.
+# Run the full crawl under `caffeinate -i make crawl` on macOS so the machine does not sleep.
+crawl: ## Full training crawl into ml/data/raw/ (extra flags via ARGS="...")
+	uv run cpcoach-ml crawl $(ARGS)
+
+crawl-dry: ## Dry run: 20 users + 20 newest contests into ml/data/raw-dryrun/
+	uv run cpcoach-ml crawl --limit 20 $(ARGS)
 
 clean: ## Remove caches and build artifacts
 	find . -type d \( -name __pycache__ -o -name .pytest_cache -o -name .mypy_cache -o -name .ruff_cache \) \

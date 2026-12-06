@@ -193,3 +193,27 @@ async def test_limiter_timeout_propagates(clock: FakeClock) -> None:
 def test_max_attempts_must_be_positive() -> None:
     with pytest.raises(ValueError):
         CodeforcesClient(max_attempts=0)
+
+
+@respx.mock
+async def test_call_raw_returns_unvalidated_result(client: CodeforcesClient) -> None:
+    payload = [{"handle": "alice", "someNewField": {"kept": True}}]
+    route = respx.get(f"{BASE}/user.ratedList").mock(return_value=ok(payload))
+    result = await client.call_raw("user.ratedList", {"activeOnly": "false"})
+    assert result == payload
+    assert route.calls.last.request.url.params["activeOnly"] == "false"
+
+
+@respx.mock
+async def test_call_raw_maps_not_found(client: CodeforcesClient) -> None:
+    respx.get(f"{BASE}/user.status").mock(
+        return_value=failed("handle: User with handle ghost not found")
+    )
+    with pytest.raises(CodeforcesNotFoundError):
+        await client.call_raw("user.status", {"handle": "ghost"})
+
+
+async def test_read_timeout_overrides_only_read_phase() -> None:
+    async with CodeforcesClient(timeout=20.0, read_timeout=300.0) as cf:
+        timeout = cf._http.timeout
+        assert (timeout.connect, timeout.read) == (20.0, 300.0)

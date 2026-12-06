@@ -1,0 +1,39 @@
+# CPCoach ML configuration. Relative paths resolve against the ml/ directory.
+# PLAN.md §4 "Training-data crawl".
+
+crawl:
+  out_dir: data/raw               # full crawl (gitignored)
+  dryrun_out_dir: data/raw-dryrun # used when --limit is given
+
+  # Codeforces access (all calls go through cpcoach_cf_client and its one limiter).
+  min_interval_seconds: 2.1       # never below 2.1
+  timeout_seconds: 30             # connect/write/pool
+  read_timeout_seconds: 300       # ratedList and big user.status / ratingChanges bodies are many MB
+
+  # Robustness.
+  max_item_attempts: 3            # passes per run over items that failed transiently
+  abort_after_consecutive_failures: 25  # CF looks down: stop cleanly, resume later
+  progress_every_seconds: 30
+
+  rated_list:
+    active_only: false
+    include_retired: false
+
+  contests:
+    since: "2019-01-01"           # finished, non-gym contests starting on/after this date (UTC)
+
+  sample:
+    size: 3000
+    seed: 20261206
+    min_rated_contests: 10        # counted from contest.ratingChanges since `contests.since`
+    online_within_days: 183       # ~6 months before the crawl start
+    # Bands by current rating: [min, max). Shares sum to 1; 1200-2100 is oversampled (0.65).
+    # If a band has too few eligible users its leftover quota goes to the other bands.
+    bands:
+      - {name: "lt1200",    min: null, max: 1200, share: 0.12}
+      - {name: "1200-1400", min: 1200, max: 1400, share: 0.15}
+      - {name: "1400-1600", min: 1400, max: 1600, share: 0.17}
+      - {name: "1600-1900", min: 1600, max: 1900, share: 0.18}
+      - {name: "1900-2100", min: 1900, max: 2100, share: 0.15}
+      - {name: "2100-2400", min: 2100, max: 2400, share: 0.13}
+      - {name: "ge2400",    min: 2400, max: null, share: 0.10}

@@ -1,0 +1,21 @@
+[project]
+name = "cpcoach-ml"
+version = "0.1.0"
+description = "CPCoach ML pipeline: training-data crawl, dataset, train, evaluate, export."
+license = "MIT"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "cpcoach-cf-client",
+    "pyyaml>=6.0.4",
+    "typer>=0.29.3",
+]
+
+[project.scripts]
+cpcoach-ml = "cpcoach_ml.cli:app"
+
+[tool.uv.sources]
+cpcoach-cf-client = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.13.13,<0.14.0"]
+build-backend = "uv_build"
