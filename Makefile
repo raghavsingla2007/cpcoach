@@ -1,0 +1,51 @@
+# CPCoach developer tasks. Run `make` or `make help` to list targets.
+# Later roadmap tasks add targets for the API, web, DB and ML pipeline (see CLAUDE.md).
+
+SHELL := /bin/bash
+.DEFAULT_GOAL := help
+
+WEB_DIR := apps/web
+HAS_WEB := $(wildcard $(WEB_DIR)/package.json)
+# Python source roots that exist so far (members are added task by task).
+PY_SRC  := $(wildcard packages/*/src apps/api/src ml/src)
+
+.PHONY: help setup lint fmt typecheck test clean
+
+help: ## List available targets
+	@grep -hE '^[a-zA-Z0-9_-]+:.*## ' $(MAKEFILE_LIST) | \
+		awk 'BEGIN {FS = ":.*## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
+
+setup: ## Install Python deps (uv, all workspace members) and web deps (pnpm)
+	uv sync --all-packages
+ifneq ($(HAS_WEB),)
+	pnpm --dir $(WEB_DIR) install
+endif
+
+lint: ## Lint: ruff check + format check; web: eslint
+	uv run ruff check .
+	uv run ruff format --check .
+ifneq ($(HAS_WEB),)
+	pnpm --dir $(WEB_DIR) lint
+endif
+
+fmt: ## Auto-format and auto-fix Python code
+	uv run ruff format .
+	uv run ruff check --fix .
+
+typecheck: ## Type-check: mypy on Python sources; web: tsc --noEmit
+ifneq ($(strip $(PY_SRC)),)
+	uv run mypy $(PY_SRC)
+else
+	@echo "typecheck: no Python sources yet"
+endif
+ifneq ($(HAS_WEB),)
+	pnpm --dir $(WEB_DIR) typecheck
+endif
+
+test: ## Run all Python test suites
+	uv run pytest
+
+clean: ## Remove caches and build artifacts
+	find . -type d \( -name __pycache__ -o -name .pytest_cache -o -name .mypy_cache -o -name .ruff_cache \) \
+		-not -path './node_modules/*' -prune -exec rm -rf {} +
+	rm -rf dist build *.egg-info
