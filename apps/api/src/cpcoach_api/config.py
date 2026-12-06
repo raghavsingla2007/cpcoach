@@ -1,0 +1,57 @@
+"""Settings from environment variables (and a local ``.env``), via pydantic-settings.
+
+Every setting here is listed in ``.env.example``.
+"""
+
+from __future__ import annotations
+
+from functools import lru_cache
+from typing import Annotated, Literal
+
+from pydantic import Field, SecretStr, field_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    # --- server
+    host: str = "127.0.0.1"
+    port: int = Field(default=8000, ge=1, le=65535)
+    git_sha: str = "dev"
+
+    # --- logging
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+    log_format: Literal["console", "json"] = "console"
+
+    # --- CORS: comma-separated strict allowlist of exact origins (no wildcard)
+    cors_origins: Annotated[list[str], NoDecode] = ["http://localhost:3000"]
+
+    # --- database (used from roadmap task 10; never logged)
+    database_url: SecretStr | None = None
+
+    # --- Codeforces client (used once the API syncs handles)
+    cf_api_base_url: str = "https://codeforces.com/api"
+    cf_min_interval_seconds: float = Field(default=2.1, ge=2.1)
+
+    @field_validator("log_level", mode="before")
+    @classmethod
+    def _upper_level(cls, value: object) -> object:
+        return value.upper() if isinstance(value, str) else value
+
+    @field_validator("cors_origins", mode="before")
+    @classmethod
+    def _split_origins(cls, value: object) -> object:
+        if isinstance(value, str):
+            value = [o.strip() for o in value.split(",")]
+        if isinstance(value, list):
+            origins = [str(o).strip().rstrip("/") for o in value if str(o).strip()]
+            if any("*" in o for o in origins):
+                raise ValueError("CORS_ORIGINS must list exact origins; wildcards are not allowed")
+            return origins
+        return value
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

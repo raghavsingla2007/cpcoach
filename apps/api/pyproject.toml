@@ -1,0 +1,16 @@
+[project]
+name = "cpcoach-api"
+version = "0.1.0"
+description = "CPCoach REST API (FastAPI): sync, analytics, skills, recommendations, what-if."
+license = "MIT"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi>=0.165.2",
+    "pydantic-settings>=2.16.4",
+    "structlog>=26.1.0",
+    "uvicorn[standard]>=0.55.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.13,<0.14.0"]
+build-backend = "uv_build"
