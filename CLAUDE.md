@@ -9,7 +9,7 @@ CPCoach is a Codeforces coach. It syncs a handle and provides tag × difficulty 
 - Keep scope to the 4-day plan. If something is out of scope, propose it (don't build it, and don't add it to PLAN.md without asking).
 - **Before each task, read the relevant `docs/PLAN.md` section(s)** for that task (e.g. §4 for crawl/sync, §5 for ML, §6 for endpoints) and follow them.
 - **Ask before adding any new dependency** (Python or JS) and **before editing `docs/PLAN.md`**.
-- **The Hugging Face Space must be public.** Never configure it as private.
+- **The API stays on Render's free plan.** Never pick a paid instance type or anything that needs a card; if Render asks for card verification, stop and tell the user.
 
 ## Stack
 - **Python 3.12**, managed by a **uv workspace** with one `uv.lock`.
@@ -17,7 +17,9 @@ CPCoach is a Codeforces coach. It syncs a handle and provides tag × difficulty 
   - ML: pandas/Polars, DuckDB, scikit-learn, LightGBM, scipy, typer.
 - **Node 24 LTS** with pnpm: Next.js (App Router), TypeScript strict, Tailwind, shadcn/ui, Recharts, TanStack Query, openapi-typescript.
 - **Data**: Neon Postgres in production; Postgres 16 via `docker-compose.yml` locally.
-- **Hosting**: web on Vercel Hobby; API on a Hugging Face Space (Docker, port 7860, **one uvicorn worker**); nightly job on a GitHub Actions cron.
+- **Hosting**: web on Vercel Hobby; API on a **Render free web service** (Docker runtime, Singapore, 512 MB RAM, port from Render's `PORT`, **one uvicorn worker**, sleeps after 15 min idle); nightly job on a GitHub Actions cron.
+  - **512 MB runtime:** the API must **not import pandas, polars, pyarrow or duckdb** (ML-only). The model bundle must load with **numpy + lightgbm only** (`problem_stats` as `.npz`/JSON, never parquet).
+  - Deploys: Render auto-deploy is off; `.github/workflows/deploy-api.yml` calls the Render deploy hook and polls `/api/v1/health` until `git_sha` (from `RENDER_GIT_COMMIT`) matches.
 
 ## Layout and placement rules
 ```
@@ -26,7 +28,7 @@ apps/web/      Next.js app; src/lib/api/ holds GENERATED types only
 packages/cf_client/  the ONLY way to call Codeforces (typed models, limiter, retries)
 packages/core/       logic shared by ML and API: attempts, skill, candidates, baselines, features, rating, reasons
 ml/            crawl → dataset → train → evaluate → export; configs/, reports/ (committed), data/ (gitignored)
-infra/hf-space/  Space README front-matter
+render.yaml    Render blueprint (free plan, Docker, Singapore, autoDeploy off)
 docs/          PLAN.md, screenshots/
 ```
 - Routers stay thin. Business logic belongs in `services/`; SQL belongs in `repositories/`.
@@ -58,7 +60,7 @@ Package-scoped examples: `uv run --package cpcoach-core pytest`, `pnpm --dir app
 ## TypeScript style
 - Strict mode, no `any`. API types come only from the generated client; never hand-write them.
 - Data fetching happens client-side via TanStack Query against `NEXT_PUBLIC_API_BASE_URL`. Server components are for static content.
-- Use Tailwind + shadcn/ui and Recharts. Every data view needs loading and error states.
+- Use Tailwind + shadcn/ui and Recharts. Every data view needs loading and error states, plus a **"Waking up the server…"** state for the ~1 min Render cold start.
 
 ## Testing rules
 - Every Python code task ships with tests, and the relevant suite must pass before a task is called done. Docs/chore tasks with no code are exempt.
@@ -78,8 +80,8 @@ Package-scoped examples: `uv run --package cpcoach-core pytest`, `pnpm --dir app
 - The model bundle may be updated **only** via `make export-model`, which enforces the gate (LTR beats B2 on NDCG@10 with paired-bootstrap CI lower bound > 0). The bundle includes `feature_spec.json`, which is checked at API startup. Never bypass or loosen the gate. If it fails, follow PLAN.md §5.5 (ship B2 as the default and say so on the model card) and tell the user.
 
 ## Secrets
-- Never commit, print or log `.env` files, `DATABASE_URL`, `HF_TOKEN` or LLM keys.
-- Secrets live in HF Space secrets, GitHub Actions secrets and Vercel env.
+- Never commit, print or log `.env` files, `DATABASE_URL`, `RENDER_DEPLOY_HOOK_URL` or LLM keys.
+- Secrets live in Render environment variables, GitHub Actions secrets and Vercel env.
 
 ## Commit messages (for the user)
 Use Conventional Commits: `type(scope): summary`.

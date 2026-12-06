@@ -23,36 +23,41 @@ CPCoach is a personalized competitive-programming coach for Codeforces. Enter a 
 | Component | Where | Role |
 |---|---|---|
 | **web** | Next.js on Vercel Hobby | Static/landing pages. Data is fetched **client-side, directly from the API** (CORS), so slow syncs never hit Vercel function timeouts. |
-| **api** | FastAPI in Docker on **Hugging Face Spaces** (CPU basic) | REST `/api/v1`. On-demand synchronous sync. Analytics, skills, recommendations, what-if. Loads the model bundle at startup. Runs with exactly **1 uvicorn worker**, which keeps the in-process rate limiter global. |
+| **api** | FastAPI in Docker on a **Render free web service** (Docker runtime, Singapore region, 512 MB RAM) | REST `/api/v1`. On-demand synchronous sync. Analytics, skills, recommendations, what-if. Loads the model bundle at startup. Runs with exactly **1 uvicorn worker**, which keeps the in-process rate limiter global. |
 | **Neon Postgres** | Neon free tier | System of record: catalog, handles, submissions, attempts, skills, recommendation lists. |
 | **nightly job** | GitHub Actions cron (public repo, free) | Refreshes the catalog, re-syncs handles viewed in the last 7 days, precomputes today's recommendations, and pings `/health`. Runs the **same Python code** as the API, connecting directly to Neon. |
 | **offline ML** | Laptop | Crawls about 3k users, builds a Parquet snapshot, trains the skill model and ranker, evaluates them, and exports a **model bundle that is committed** to `apps/api/models/` and shipped inside the image. |
 | **packages/core** | Shared Python package | Attempts, skill model, features, candidates, baselines and rating formula. Imported by **both** `ml/` and `apps/api`, which gives train/serve parity. |
 | **packages/cf_client** | Shared Python package | Typed async Codeforces client: pydantic models, one async rate limiter (1 req / 2.1 s), retries with backoff. |
 
-### Why Hugging Face Spaces over Render free
-| | HF Spaces (Docker, CPU basic) | Render free web service |
-|---|---|---|
-| RAM | **16 GB** (2 vCPU) | 512 MB. pandas + LightGBM + a large `user.status` payload risks OOM. |
-| Sleep | After **48 h** without traffic. The nightly `/health` ping keeps it warm. | After **15 min** idle, with a ~30–60 s cold start on most demo visits |
-| Card needed | No | No |
-| Deploy | Push to the Space's git repo (GitHub Action with `HF_TOKEN`) | GitHub auto-deploy |
+### Why Render (free web service)
+Hugging Face Spaces was the original choice, but Docker (and Gradio) Spaces now require a paid PRO plan, which breaks the ₹0 / no-card constraint. Render's free web service, the documented fallback, is now the API host.
 
-**Decision: HF Spaces.** The memory headroom and the 48 h sleep window outweigh the slightly odd deploy path.
+| | Render free web service (Docker runtime, Singapore) |
+|---|---|
+| RAM | **512 MB**. The API runtime must **not import pandas, polars, pyarrow or duckdb**, and the model bundle must load with **numpy + lightgbm only** (§5.7). |
+| Workers | Exactly **1 uvicorn worker** (the CF limiter is per process). |
+| Sleep | After **15 min** idle, with a **~1 min cold start**. The web app shows a **"Waking up the server…"** state (§7). The nightly cron does **not** keep it warm. |
+| Port / version | Listens on Render's **`PORT`** env var. `GIT_SHA` falls back to Render's **`RENDER_GIT_COMMIT`** at runtime. |
+| Card needed | No (but see the risk below) |
+| Deploy | Render auto-deploy **off**. `deploy-api.yml` calls a Render **deploy hook** (GitHub secret `RENDER_DEPLOY_HOOK_URL`) and polls `/api/v1/health` until `git_sha` matches (§8). |
 
-**Risk:** Codeforces or Cloudflare may throttle datacenter egress. This is checked on **Day 1–2** by deploying early. Render is the documented fallback. Limits should be re-verified when signing up.
+**Risks:** Codeforces or Cloudflare may throttle datacenter egress; this is checked on **Day 1–2** by deploying early. Render may ask some accounts for card verification; if it does, **re-evaluate the host** rather than add a card. Limits should be re-verified when signing up.
 
 ### Diagram
 ```mermaid
 flowchart LR
   U["Browser"] -->|"pages"| V["Next.js on Vercel Hobby"]
-  U -->|"fetch JSON (strict CORS allowlist)"| A["FastAPI on HF Spaces (Docker, 1 worker)"]
+  U -->|"fetch JSON (strict CORS allowlist)"| A["FastAPI on Render free (Docker, 512 MB, 1 worker)"]
   A -->|"in-process limiter, ≤ 1 req / 2.1 s"| CF["Codeforces API"]
   A <-->|"asyncpg"| N[("Neon Postgres")]
-  M[["Model bundle baked into image: ranker.txt, skill.json, feature_spec.json, metadata.json, problem_stats.parquet"]] -.->|"loaded at startup"| A
+  M[["Model bundle baked into image: ranker.txt, skill.json, feature_spec.json, metadata.json, problem_stats.npz"]] -.->|"loaded at startup"| A
   GH["GitHub Actions nightly cron"] -->|"catalog + recent handles"| CF
   GH --> N
-  GH -->|"GET /health"| A
+  GH -->|"GET /health (smoke check, not keep-warm)"| A
+  D["GitHub Actions deploy-api.yml"] -->|"deploy hook"| R["Render (auto-deploy off)"]
+  R -->|"build + deploy image"| A
+  D -->|"poll /api/v1/health until git_sha matches"| A
   A -.->|"stretch, optional"| L["Groq / Gemini free tier"]
   subgraph OFF["Offline on laptop"]
     CR["Resumable crawler, ~3k users"] -->|"≤ 1 req / 2.1 s"| CF
@@ -69,11 +74,11 @@ flowchart LR
    - `user.status` returns all submissions in one call for a first sync. Later syncs page `count=200` until they reach the watermark.
    - `user.rating` returns rating history.
 
-   The API then upserts, recomputes attempts, refits skills, and invalidates today's recommendation list. That is about 3 CF calls, roughly 7–15 s. The UI shows a "Syncing from Codeforces…" state.
+   The API then upserts, recomputes attempts, refits skills, and invalidates today's recommendation list. That is about 3 CF calls, roughly 7–15 s. The UI shows a "Syncing from Codeforces…" state. If the Render instance was asleep, the first request takes ~1 min and the UI shows "Waking up the server…" first.
 2. **Debounce.** If `last_synced_at` is under 5 min old, sync returns the cached result without calling CF. A per-handle `asyncio.Lock` coalesces concurrent syncs of the same handle.
 3. **Recommendations.** `GET /handles/{h}/recommendations` returns the stored list for `(handle, UTC date, model_version, strategy)` if one exists. Otherwise it generates candidates, builds features with `core`, runs `booster.predict`, attaches reasons, and stores the result. Later syncs mark `solved_at` on items, which gives a small online hit-rate metric.
-4. **Nightly (02:00 UTC, GitHub Actions).** `uv run python -m cpcoach_api.jobs.nightly` refreshes `problemset.problems` and `contest.list`, incrementally syncs handles viewed in the last 7 days, precomputes their lists, and pings `/health`.
-5. **Model update.** Retrain on the laptop, run `make export-model` (gated), commit the bundle, merge to main, and the image is rebuilt and redeployed. **Rollback is `git revert`.**
+4. **Nightly (02:00 UTC, GitHub Actions).** `uv run python -m cpcoach_api.jobs.nightly` refreshes `problemset.problems` and `contest.list`, incrementally syncs handles viewed in the last 7 days, precomputes their lists, and pings `/health` as a smoke check (this does not keep the free Render instance warm).
+5. **Model update.** Retrain on the laptop, run `make export-model` (gated), commit the bundle, merge to main, and `deploy-api.yml` triggers the Render deploy hook, which rebuilds and redeploys the image. **Rollback is `git revert`.**
 
 ---
 
@@ -94,7 +99,7 @@ cpcoach/
 │   │   ├── migrations/         # Alembic
 │   │   ├── models/             # COMMITTED model bundle (few MB)
 │   │   ├── tests/{unit,integration,fixtures/cf}/
-│   │   ├── Dockerfile  pyproject.toml
+│   │   ├── Dockerfile  pyproject.toml   # image built from the repo root (render.yaml)
 │   └── web/
 │       ├── src/app/            # /, /u/[handle], /u/[handle]/today, /u/[handle]/skills, /u/[handle]/contests, /model
 │       ├── src/components/{charts,reco,contest,ui}/
@@ -109,10 +114,10 @@ cpcoach/
 │   ├── reports/                # COMMITTED: eval.md, skill.md, rating_formula.md, figures/
 │   ├── data/                   # gitignored: raw/, snapshots/
 │   └── tests/
-├── infra/hf-space/README.md    # Space front-matter (sdk: docker, app_port: 7860)
 ├── docs/  PLAN.md  screenshots/
 ├── .github/workflows/  ci.yml  deploy-api.yml  nightly.yml
 ├── docker-compose.yml          # local Postgres only
+├── render.yaml  .dockerignore  # Render blueprint (free, Docker, Singapore, autoDeploy off)
 ├── pyproject.toml  uv.lock  Makefile  .env.example  LICENSE  README.md  CLAUDE.md
 ```
 
@@ -219,7 +224,7 @@ Contest problems are *assigned*. Practice, virtual and upsolve problems are *cho
 
 ### 5.4 Features (point-in-time as of T; `core.features`; same code online with T = now)
 - **User**: R_u, max rating, rating slope over the last 5 contests, number of rated contests, days since last contest, submissions and solve rate over the last 30 days, `_global` θ.
-- **Problem**: rating, tag multi-hot (~37), division, index letter, problem age. **Popularity as of T** is computed from crawled solves before T, not live `solvedCount`, which would leak future data. It is shipped as `problem_stats.parquet` for serving.
+- **Problem**: rating, tag multi-hot (~37), division, index letter, problem age. **Popularity as of T** is computed from crawled solves before T, not live `solvedCount`, which would leak future data. It is shipped as `problem_stats.npz` for serving (no parquet at runtime; §5.7).
 - **User × problem**: rating gap; P(solve) from the skill model; min and mean over the problem's tags of (d_p − θ_{u,t}); weakness score (σ-adjusted tag deficit); days since u last practiced these tags; `is_upsolve`; `prior_failed_attempt`.
 - `feature_spec.json` (ordered names and dtypes) is written at export and **checked at API startup**.
 
@@ -238,7 +243,7 @@ Contest problems are *assigned*. Practice, virtual and upsolve problems are *cho
 - **Ranker**: LightGBM `lambdarank` (eval at NDCG@10), grouped by query, float32. A small hyperparameter grid is tuned on validation only. **Test is used once** for the reported numbers.
 - **Metrics**: **NDCG@10, Recall@10**, and candidate recall, with **95% bootstrap CIs over users** (1,000 resamples). The **paired** bootstrap CI of the difference LTR − B2 is reported. Slices by rating band. One ablation without skill features.
 - **Gate** (`make export-model`): the gate passes only if the paired-bootstrap CI lower bound of LTR − B2 NDCG@10 is greater than 0.
-  - The export **always** writes `skill.json`, `feature_spec.json`, `problem_stats.parquet` and `metadata.json`. `metadata.json` records `gate_passed` (true/false) and the gate metrics (LTR and B2 NDCG@10, the paired difference and its CI).
+  - The export **always** writes `skill.json`, `feature_spec.json`, `problem_stats.npz` and `metadata.json`. `metadata.json` records `gate_passed` (true/false) and the gate metrics (LTR and B2 NDCG@10, the paired difference and its CI).
   - A failed gate skips **only** `ranker.txt`, and any stale `ranker.txt` is removed.
   - If the gate fails, the app ships with **B2 as the default** and the model card says so honestly (see §5.7).
 - **Caveats** stated on the model card:
@@ -255,8 +260,9 @@ Contest problems are *assigned*. Practice, virtual and upsolve problems are *cho
 | Few attempts in a tag | Shrinkage keeps θ_tag ≈ R_u, with a high σ shown in the UI |
 
 ### 5.7 Serving
-- The bundle in `apps/api/models/` always contains `skill.json` (τ, h, b_ctx), `feature_spec.json`, `problem_stats.parquet` and `metadata.json` (crawl date, snapshot hash, git SHA, metrics, split dates, `gate_passed`, gate metrics). It contains `ranker.txt` only if the gate passed (§5.5).
+- The bundle in `apps/api/models/` always contains `skill.json` (τ, h, b_ctx), `feature_spec.json`, `problem_stats.npz` and `metadata.json` (crawl date, snapshot hash, git SHA, metrics, split dates, `gate_passed`, gate metrics). It contains `ranker.txt` only if the gate passed (§5.5).
 - It is loaded once at startup, and its sha256 is logged.
+- **512 MB runtime (Render free):** the bundle must load with **numpy + lightgbm only** (JSON/NPZ, never parquet), and the API process must **not import pandas, polars, pyarrow or duckdb**. Those stay in `ml/`.
 - A list is computed on first request per (handle, day): load the handle's attempts and ratings from Neon, run `core.candidates`, `core.features`, predict, take the top 10, and attach reasons via `core.reasons`.
 - Example reason: "Weak tag **dp** (θ 1420 ± 90) · est. solve chance 46% · upsolve from Round #…".
 - Targets: under 1.5 s compute, under 300 ms when cached.
@@ -318,6 +324,7 @@ Implementation notes:
 - Types generated with `openapi-typescript` from `app.openapi()`, dumped by a script so no server needs to run.
 - Tailwind + shadcn/ui; dark mode via the `class` strategy.
 - Skeletons while loading and a friendly error state when CF is unavailable.
+- **Cold start:** the free Render API sleeps after 15 min idle and takes ~1 min to wake. While the first request is slow, show a **"Waking up the server…"** state rather than an error, using generous timeouts and a retry.
 
 ---
 
@@ -341,11 +348,10 @@ Implementation notes:
   - *python* job: `uv sync --frozen`, ruff, mypy, pytest with a `postgres:16` service.
   - *web* job: pnpm install, lint, typecheck, build.
   - *openapi drift* check: the generated TS types must match the committed ones.
-- **`deploy-api.yml`** runs on push to main, after CI passes:
-  1. Run `alembic upgrade head` against Neon (`DATABASE_URL` secret).
-  2. Assemble the Space directory: `Dockerfile`, `apps/api`, `packages/`, `uv.lock`, and `infra/hf-space/README.md` as the Space README.
-  3. Push it to the HF Space with `HF_TOKEN`.
-  4. Poll `/health` until the new `git_sha` appears.
+- **`deploy-api.yml`** runs on push to main (path-filtered to the API's inputs) and on `workflow_dispatch`, after CI passes (CI gating added in task 8). Render auto-deploy is **off**, so this workflow is the only deploy path:
+  1. Run `alembic upgrade head` against Neon (`DATABASE_URL` secret). Added in task 10.
+  2. Call the Render **deploy hook** (`RENDER_DEPLOY_HOOK_URL` secret; never printed).
+  3. Poll `/api/v1/health` until `git_sha` equals the pushed commit (Render sets `RENDER_GIT_COMMIT`).
 - **`nightly.yml`** runs on cron (02:00 UTC) and `workflow_dispatch`, executing `python -m cpcoach_api.jobs.nightly` with `DATABASE_URL`.
 - **Vercel**: Git integration with root `apps/web` and env `NEXT_PUBLIC_API_BASE_URL`; preview deploys per PR.
 
@@ -357,10 +363,10 @@ Implementation notes:
 | Item | Service | Cost |
 |---|---|---|
 | Frontend | Vercel Hobby (`cpcoach-<you>.vercel.app`) | ₹0 |
-| API | Hugging Face Spaces, Docker, CPU basic (`<user>-cpcoach-api.hf.space`) | ₹0 |
+| API | Render free web service, Docker, Singapore (`cpcoach-api.onrender.com`; 512 MB, sleeps after 15 min idle) | ₹0 |
 | Database | Neon free tier | ₹0 |
 | CI/CD + nightly cron | GitHub Actions (public repo) | ₹0 |
-| Logs | structlog JSON → Space logs; `/health` | ₹0 |
+| Logs | structlog JSON → Render logs; `/health` | ₹0 |
 | LLM (stretch) | Groq or Gemini free tier, server-side key | ₹0 |
 | Domain | none (default subdomains) | ₹0 |
 | **Total** | | **₹0 / month** |
@@ -370,7 +376,7 @@ Implementation notes:
 - **Strict CORS allowlist**.
 - Handle regex validation; Pydantic validation everywhere; ORM / bound SQL only.
 - **Abuse controls**: per-IP in-memory rate limits, sync debounce, a per-handle lock, and a bounded CF wait (503 + `Retry-After`).
-- Secrets (`DATABASE_URL`, `HF_TOKEN`, stretch LLM key) live only in HF Space secrets, GitHub Actions secrets and Vercel env. `.env` is gitignored and `.env.example` is committed.
+- Secrets (`DATABASE_URL`, `RENDER_DEPLOY_HOOK_URL`, stretch LLM key) live only in Render environment variables, GitHub Actions secrets and Vercel env. `.env` is gitignored and `.env.example` is committed.
 - The stretch LLM receives **only structured stats**, never code or free text from other users. It is cached and time-limited; on failure the app falls back to a template.
 
 ---
@@ -384,15 +390,15 @@ Implementation notes:
 4. `test(cf-client): add recorded-fixture tests with respx`
 5. `feat(ml): add resumable stratified training-data crawler with --limit dry run`. Run the `--limit 20` dry run, then **start the full crawl tonight** under `caffeinate -i` (~2.5 h, runs overnight).
 6. `feat(api): scaffold FastAPI service with settings, structlog and health endpoint`
-7. `build(api): add Dockerfile and Hugging Face Space deploy workflow`. Deploy hello-world to the Space.
+7. `build(api): add Dockerfile and Render deploy workflow`. Deploy hello-world to Render.
 8. `ci: add lint, type-check and test workflow`
 
-✅ **End of Day 1**: crawl running; Space serves `/health`; CI green.
+✅ **End of Day 1**: crawl running; Render serves `/health`; CI green.
 
 ### Day 2 — Data, sync, analytics, dashboard
 9. `feat(ml): build versioned parquet snapshot from crawl` (first thing; validates the crawl)
 10. `feat(db): add schema and initial alembic migration`
-11. `feat(sync): sync problem and contest catalog`. Deploy, and **verify CF egress from the Space** (fall back to Render if blocked).
+11. `feat(sync): sync problem and contest catalog`. Deploy, and **verify CF egress from Render** (re-evaluate the host if blocked).
 12. `feat(core): add attempt construction from submissions`
 13. `feat(sync): add on-demand handle sync with debounce and per-handle lock`
 14. `feat(api): add handle and analytics endpoints`
@@ -402,7 +408,7 @@ Implementation notes:
 18. `feat(web): add tag-by-difficulty heatmap and upsolve list`
 19. `feat(core): add per-tag IRT skill model with shrinkage and recency weighting`
 
-✅ **End of Day 2**: real handle dashboard works locally and against the Space; snapshot built; skill model implemented and unit-tested.
+✅ **End of Day 2**: real handle dashboard works locally and against Render; snapshot built; skill model implemented and unit-tested.
 
 ### Day 3 — ML
 20. `feat(ml): tune and evaluate skill model against rating-only baseline`
@@ -441,10 +447,12 @@ Stretch → skills page (fold it into the dashboard) → Model/Heuristic toggle 
 ## 11. Risks
 | Risk | Mitigation |
 |---|---|
-| CF/Cloudflare throttles HF datacenter egress | Verified on Day 2 (task 11); Render free fallback; aggressive DB caching |
+| CF/Cloudflare throttles Render datacenter egress | Verified on Day 2 (task 11); aggressive DB caching; re-evaluate the host if blocked |
+| Render asks the account for card verification | Re-evaluate the host; never add a card (₹0 / no-card constraint) |
+| 512 MB RAM on Render free (OOM) | No pandas/polars/pyarrow/duckdb in the API; numpy + lightgbm bundle (JSON/NPZ); 1 worker; first sync of very large handles watched in logs |
 | CF API down or slow (especially during contests) | Retries + bounded wait + 503 `Retry-After`; serve cached data with a "stale" badge |
 | Synchronous sync is slow for heavy handles (10k+ submissions) | First sync only; 60 s timeout; incremental paging afterwards; UI progress state |
-| HF Space sleeps or restarts (ephemeral disk) | Stateless container; nightly ping; model baked into the image |
+| Render free sleeps after 15 min idle (~1 min cold start); ephemeral disk | "Waking up the server…" UI state with retries; stateless container; model baked into the image. The nightly cron does not keep it warm |
 | Neon cold start / free limits | Small footprint; direct endpoint; training data stays in Parquet |
 | GitHub cron disabled after 60 days of repo inactivity | Documented; `workflow_dispatch` re-enables it |
 | Only 3k users means wide CIs | Paired bootstrap; honest reporting; gate fallback to B2 |
