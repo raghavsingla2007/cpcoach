@@ -12,7 +12,7 @@ CPCoach is a personalized competitive-programming coach for Codeforces. Enter a 
 - ₹0: only free tiers that need no credit card, no paid APIs, no custom domain.
 - No auth.
 - Public repo, MIT license.
-- Python 3.12, Node 22 LTS, Neon Postgres.
+- Python 3.12, Node 24 LTS, Neon Postgres.
 - The user makes every git commit.
 
 ---

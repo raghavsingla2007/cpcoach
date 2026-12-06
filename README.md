@@ -10,7 +10,7 @@ and a rating what-if table for upcoming contests.
 ## Quickstart (development)
 
 Requirements: [uv](https://docs.astral.sh/uv/) (installs Python 3.12 from `.python-version`),
-Node 22 LTS (`.nvmrc`) with pnpm, Docker.
+Node 24 LTS (`.nvmrc`) with pnpm, Docker.
 
 ```bash
 cp .env.example .env

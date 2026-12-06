@@ -15,7 +15,7 @@ CPCoach is a Codeforces coach. It syncs a handle and provides tag × difficulty 
 - **Python 3.12**, managed by a **uv workspace** with one `uv.lock`.
   - API: FastAPI, Pydantic v2, SQLAlchemy 2.0 async + asyncpg, Alembic, structlog, httpx.
   - ML: pandas/Polars, DuckDB, scikit-learn, LightGBM, scipy, typer.
-- **Node 22 LTS** with pnpm: Next.js (App Router), TypeScript strict, Tailwind, shadcn/ui, Recharts, TanStack Query, openapi-typescript.
+- **Node 24 LTS** with pnpm: Next.js (App Router), TypeScript strict, Tailwind, shadcn/ui, Recharts, TanStack Query, openapi-typescript.
 - **Data**: Neon Postgres in production; Postgres 16 via `docker-compose.yml` locally.
 - **Hosting**: web on Vercel Hobby; API on a Hugging Face Space (Docker, port 7860, **one uvicorn worker**); nightly job on a GitHub Actions cron.
 
