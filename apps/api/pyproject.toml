@@ -10,6 +10,7 @@ dependencies = [
     "cpcoach-cf-client",
     "cpcoach-core",
     "fastapi>=0.165.2",
+    "lightgbm>=4.7.0",
     "pydantic-settings>=2.16.4",
     "sqlalchemy[asyncio]>=2.1.10",
     "structlog>=26.1.0",

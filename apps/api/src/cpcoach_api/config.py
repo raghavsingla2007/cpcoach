@@ -8,6 +8,7 @@ from __future__ import annotations
 import ipaddress
 import re
 from functools import lru_cache
+from pathlib import Path
 from typing import Annotated, Literal
 
 from pydantic import AliasChoices, Field, SecretStr, field_validator
@@ -17,6 +18,8 @@ _ORIGIN = re.compile(
     r"^(?P<scheme>https?)://(?P<host>[A-Za-z0-9.-]+|\[[0-9a-fA-F:]+\])(:\d{1,5})?$"
 )
 _LOCAL_HOSTS = {"localhost", "127.0.0.1", "[::1]"}
+# apps/api/models when running from the repository (the image sets MODEL_DIR=/app/models).
+DEFAULT_MODEL_DIR = Path(__file__).resolve().parents[2] / "models"
 
 
 class Settings(BaseSettings):
@@ -72,6 +75,9 @@ class Settings(BaseSettings):
     catalog_max_age_hours: float = Field(default=24.0, gt=0)
     # Check (and refresh if stale) in the background when the API starts.
     catalog_sync_on_startup: bool = True
+
+    # --- model bundle (PLAN.md §5.7): loaded once at startup; a bad bundle stops the API
+    model_dir: Path = DEFAULT_MODEL_DIR
 
     @field_validator("log_level", mode="before")
     @classmethod

@@ -1,4 +1,4 @@
-"""Initial migration vs the ORM models, and schema behaviour (local/CI Postgres)."""
+"""Migrations vs the ORM models, and schema behaviour (local/CI Postgres)."""
 
 from __future__ import annotations
 
@@ -39,7 +39,7 @@ async def test_migration_creates_every_table(db_engine: AsyncEngine) -> None:
         version = await conn.scalar(text("SELECT version_num FROM alembic_version"))
     assert tables - {"alembic_version"} == EXPECTED_TABLES
     assert ext == 1
-    assert version == "0001"
+    assert version == "0002"
 
 
 async def test_models_match_migrations(db_engine: AsyncEngine) -> None:

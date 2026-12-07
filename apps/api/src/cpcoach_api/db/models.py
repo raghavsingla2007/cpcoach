@@ -14,6 +14,9 @@ Deviations from the PLAN table, all forced by Codeforces data:
 * ``rating_changes.contest_id`` and ``problems.contest_id`` have no foreign key: rows can
   arrive before the catalog refresh that lists their contest (and gym contests never do).
 * ``llm_summaries`` (stretch, tasks 35-36) is not created yet.
+* ``recommendation_lists`` (migration 0002): a sync *supersedes* today's lists
+  (``superseded_at``) instead of deleting them, so every list that was shown counts towards the
+  online hit rate; only one active list per (handle, date, strategy, model version).
 """
 
 from __future__ import annotations
@@ -37,6 +40,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, CITEXT, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
@@ -52,6 +56,7 @@ NAMING_CONVENTION = {
 
 ATTEMPT_CONTEXTS = ("contest", "practice", "virtual", "upsolve")
 STRATEGIES = ("ltr", "baseline")
+FALLBACK_REASONS = ("cold_start", "gate_failed")
 
 TZ = DateTime(timezone=True)
 
@@ -197,6 +202,8 @@ class SkillEstimate(Base):
     tag: Mapped[str] = mapped_column(Text, primary_key=True)  # '_global' = overall
     theta: Mapped[float] = mapped_column(Double)
     sigma: Mapped[float] = mapped_column(Double)
+    # Posterior sd of the tag's offset from the global skill (0 for '_global'; migration 0002).
+    delta_sigma: Mapped[float | None] = mapped_column(Double)
     n_obs: Mapped[int] = mapped_column(Integer)
     model_version: Mapped[str] = mapped_column(Text)
     computed_at: Mapped[datetime] = mapped_column(server_default=func.now())
@@ -211,14 +218,25 @@ class RecommendationList(Base):
     strategy: Mapped[str] = mapped_column(Text)
     model_version: Mapped[str] = mapped_column(Text)
     generated_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    superseded_at: Mapped[datetime | None]
+    fallback_reason: Mapped[str | None] = mapped_column(Text)
 
     items: Mapped[list[RecommendationItem]] = relationship(
         back_populates="list", cascade="all, delete-orphan", passive_deletes=True
     )
 
     __table_args__ = (
-        UniqueConstraint("handle_id", "for_date", "strategy", "model_version"),
+        Index(
+            "uq_recommendation_lists_active",
+            "handle_id",
+            "for_date",
+            "strategy",
+            "model_version",
+            unique=True,
+            postgresql_where=text("superseded_at IS NULL"),
+        ),
         CheckConstraint(_in("strategy", STRATEGIES), name="strategy"),
+        CheckConstraint(_in("fallback_reason", FALLBACK_REASONS), name="fallback_reason"),
     )
 
 
@@ -229,7 +247,7 @@ class RecommendationItem(Base):
         ForeignKey("recommendation_lists.id", ondelete="CASCADE"), primary_key=True
     )
     rank: Mapped[int] = mapped_column(SmallInteger, primary_key=True, autoincrement=False)
-    problem_id: Mapped[int] = mapped_column(ForeignKey("problems.id"))
+    problem_id: Mapped[int] = mapped_column(ForeignKey("problems.id"), index=True)
     score: Mapped[float] = mapped_column(Double)
     reasons: Mapped[list[Any]] = mapped_column(JSONB, server_default="[]")
     solved_at: Mapped[datetime | None]

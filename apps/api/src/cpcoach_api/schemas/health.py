@@ -19,4 +19,5 @@ class HealthResponse(BaseModel):
     cf_last_ok_at: datetime | None = Field(
         description="Time of this process's last successful Codeforces call (null: none yet)."
     )
-    # TODO(task 28): model_version, from the loaded bundle's metadata.json.
+    model_version: str = Field(description="Loaded model bundle (snapshot + metadata hash).")
+    gate_passed: bool = Field(description="False: recommendations fall back to B2.")

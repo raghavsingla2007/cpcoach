@@ -16,6 +16,8 @@ train/serve parity (PLAN.md §1, §5).
 | `baselines` | 21, 25 | B1 popularity, B2 weak-tag x Gaussian heuristic, B3 contest recency (eval only) |
 | `features` | 22 | Point-in-time ranking features + `FEATURE_SPEC` (`feature_spec.json`) |
 | `bundle` | 27 | Model bundle files in `apps/api/models/`: loading, sha256 checks, gate mode |
+| `reasons` | 28 | Human-readable reasons for a recommendation, from its feature row and the user state |
+| `rating` | 29 | Codeforces rating update (published calculator + validated two-pool rule), what-if table |
 
 Only numpy is allowed as a third-party dependency (the API imports core on Render's 512 MB
 free plan; `apps/api/tests/test_runtime_footprint.py` enforces it).

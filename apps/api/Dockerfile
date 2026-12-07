@@ -2,8 +2,8 @@
 # CPCoach API image (Render free web service, Docker runtime). Build from the REPO ROOT:
 #   docker build -f apps/api/Dockerfile -t cpcoach-api .
 # Installs only cpcoach-api and its workspace dependencies (cpcoach-cf-client, cpcoach-core),
-# exactly as pinned in uv.lock (--frozen). 512 MB RAM: no pandas/polars/pyarrow/duckdb may enter
-# this image.
+# exactly as pinned in uv.lock (--frozen). 512 MB RAM: no pandas/polars/pyarrow/duckdb/sklearn
+# may enter this image (lightgbm + numpy + scipy only; tests/test_runtime_footprint.py).
 
 ARG PYTHON_IMAGE=python:3.12-slim-bookworm
 
@@ -37,17 +37,23 @@ RUN uv sync --frozen --no-dev --package cpcoach-api --no-editable
 
 # ----------------------------------------------------------------------------- runtime
 FROM ${PYTHON_IMAGE} AS runtime
-RUN groupadd --system --gid 10001 app \
+# libgomp1: the OpenMP runtime LightGBM's Linux wheel links against (slim images lack it).
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends libgomp1 \
+ && rm -rf /var/lib/apt/lists/* \
+ && groupadd --system --gid 10001 app \
  && useradd --system --uid 10001 --gid app --no-create-home --shell /usr/sbin/nologin app
 COPY --from=builder --chown=app:app /app/.venv /app/.venv
-# TODO(task 27/28): COPY the committed model bundle (apps/api/models/) here.
+# The committed, gated model bundle (PLAN.md §5.7), verified (sha256 + feature spec) at startup.
+COPY --chown=app:app apps/api/models /app/models
 
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     HOST=0.0.0.0 \
     PORT=8000 \
-    LOG_FORMAT=json
+    LOG_FORMAT=json \
+    MODEL_DIR=/app/models
 WORKDIR /app
 USER app
 EXPOSE 8000

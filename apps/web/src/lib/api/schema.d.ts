@@ -106,6 +106,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/handles/{handle}/recommendations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recommendations
+         * @description Today's top 10 problems with scores and reasons, computed once per (handle, UTC day,
+         *     strategy, model version) and stored. `ltr` falls back to `baseline` with `fallback_reason`
+         *     `gate_failed` (no shippable ranker) or `cold_start` (< 30 submissions or no practice).
+         */
+        get: operations["recommendations_api_v1_handles__handle__recommendations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/handles/{handle}/skills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Skills
+         * @description Per-tag skill theta ± sigma and attempt counts (per-tag IRT with shrinkage, PLAN.md §5.2),
+         *     weakest first. Refit on every sync.
+         */
+        get: operations["skills_api_v1_handles__handle__skills_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/handles/{handle}/sync": {
         parameters: {
             query?: never;
@@ -135,9 +178,30 @@ export interface paths {
         };
         /**
          * Health
-         * @description Liveness, DB ping and the last successful Codeforces call. ``model_version``: task 28.
+         * @description Liveness, DB ping, the last successful Codeforces call and the loaded model version.
          */
         get: operations["health_api_v1_health_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/model": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Model Card
+         * @description Bundle metadata (data, split dates, offline test metrics with CIs, gate) and the online
+         *     hit rate of served lists.
+         */
+        get: operations["model_card_api_v1_model_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -184,6 +248,25 @@ export interface components {
             solve_rate: number | null;
             /** Solved */
             solved: number;
+        };
+        /** Estimate */
+        Estimate: {
+            /** Hi */
+            hi: number;
+            /** Lo */
+            lo: number;
+            /** Mean */
+            mean: number;
+        };
+        /** Gate */
+        Gate: {
+            b2_ndcg: components["schemas"]["Estimate"];
+            difference: components["schemas"]["Estimate"];
+            ltr_ndcg: components["schemas"]["Estimate"];
+            /** Passed */
+            passed: boolean;
+            /** Rule */
+            rule: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -241,8 +324,18 @@ export interface components {
              * @enum {string}
              */
             db: "ok" | "unavailable" | "not_configured";
+            /**
+             * Gate Passed
+             * @description False: recommendations fall back to B2.
+             */
+            gate_passed: boolean;
             /** Git Sha */
             git_sha: string;
+            /**
+             * Model Version
+             * @description Loaded model bundle (snapshot + metadata hash).
+             */
+            model_version: string;
             /**
              * Status
              * @constant
@@ -250,6 +343,84 @@ export interface components {
             status: "ok";
             /** Version */
             version: string;
+        };
+        /** MethodMetrics */
+        MethodMetrics: {
+            ndcg: components["schemas"]["Estimate"];
+            recall: components["schemas"]["Estimate"];
+        };
+        /** ModelCard */
+        ModelCard: {
+            /** Crawl Date */
+            crawl_date: string;
+            /** Created At */
+            created_at: string;
+            /**
+             * Default Strategy
+             * @enum {string}
+             */
+            default_strategy: "ltr" | "baseline";
+            gate: components["schemas"]["Gate"];
+            /** Gate Passed */
+            gate_passed: boolean;
+            /**
+             * Git Sha
+             * @description Commit the bundle was exported from.
+             */
+            git_sha: string | null;
+            /** Headline Pair */
+            headline_pair: string;
+            /** K */
+            k: number;
+            /** Model Version */
+            model_version: string;
+            /** N Features */
+            n_features: number;
+            /**
+             * Online
+             * @description Recommended problems solved within the window (lists >= window old; small n, logged usage only).
+             */
+            online: components["schemas"]["OnlineHitRate"][];
+            /** Online Hit Window Days */
+            online_hit_window_days: number;
+            /** Skill Model Test */
+            skill_model_test: {
+                [key: string]: number;
+            } | null;
+            /** Snapshot */
+            snapshot: string;
+            /** Splits */
+            splits: {
+                [key: string]: components["schemas"]["SplitWindow"];
+            };
+            /**
+             * Test Metrics
+             * @description Keyed by view: `all` queries and `with_positive` (>= 1 positive candidate).
+             */
+            test_metrics: {
+                [key: string]: components["schemas"]["ViewMetrics"];
+            };
+        };
+        /** OnlineHitRate */
+        OnlineHitRate: {
+            /** Handles */
+            handles: number;
+            /**
+             * Hit Rate
+             * @description hits / items (null if no items yet).
+             */
+            hit_rate: number | null;
+            /** Hits */
+            hits: number;
+            /** Items */
+            items: number;
+            /** Lists */
+            lists: number;
+            /**
+             * Strategy
+             * @enum {string}
+             */
+            strategy: "ltr" | "baseline";
         };
         /** Overview */
         Overview: {
@@ -354,6 +525,128 @@ export interface components {
              */
             rated_at: string;
         };
+        /** Reason */
+        Reason: {
+            /** Data */
+            data?: {
+                [key: string]: number | string;
+            };
+            /**
+             * Kind
+             * @description upsolve | weak_tag | recent_contest | retry | stale_tag | stretch | consolidate | level | solve_chance
+             */
+            kind: string;
+            /** Text */
+            text: string;
+        };
+        /** Recommendations */
+        Recommendations: {
+            /**
+             * Cached
+             * @description True if this list was stored earlier today.
+             */
+            cached: boolean;
+            /**
+             * Fallback Reason
+             * @description Why `baseline` was served for an `ltr` request (null otherwise).
+             */
+            fallback_reason: ("gate_failed" | "cold_start") | null;
+            /**
+             * For Date
+             * Format: date
+             * @description UTC date the list is for.
+             */
+            for_date: string;
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+            /** Handle */
+            handle: string;
+            /** Items */
+            items: components["schemas"]["RecommendedProblem"][];
+            /** Model Version */
+            model_version: string;
+            /**
+             * Requested Strategy
+             * @enum {string}
+             */
+            requested_strategy: "ltr" | "baseline";
+            /**
+             * Strategy
+             * @description The strategy actually served.
+             * @enum {string}
+             */
+            strategy: "ltr" | "baseline";
+        };
+        /** RecommendedProblem */
+        RecommendedProblem: {
+            /** Contest Id */
+            contest_id: number;
+            /**
+             * Est Solve Chance
+             * @description Skill-model P(solve), 0-1.
+             */
+            est_solve_chance: number | null;
+            /** Index */
+            index: string;
+            /** Is Upsolve */
+            is_upsolve: boolean;
+            /** Name */
+            name: string;
+            /** Rank */
+            rank: number;
+            /** Rating */
+            rating: number | null;
+            /** Reasons */
+            reasons: components["schemas"]["Reason"][];
+            /**
+             * Score
+             * @description Ranker score (LTR) or B2 heuristic score (baseline).
+             */
+            score: number;
+            /**
+             * Solved At
+             * @description Set once a later sync sees a solve.
+             */
+            solved_at: string | null;
+            /** Tags */
+            tags: string[];
+            /** Url */
+            url: string;
+        };
+        /** Skills */
+        Skills: {
+            /**
+             * Computed At
+             * Format: date-time
+             */
+            computed_at: string;
+            /** @description The `_global` skill (rating + global offset). */
+            global_skill: components["schemas"]["TagSkill"];
+            /** Handle */
+            handle: string;
+            /** Model Version */
+            model_version: string;
+            /**
+             * Rating
+             * @description Current Codeforces rating (null if unrated).
+             */
+            rating: number | null;
+            /**
+             * Tags
+             * @description Every algorithm tag, weakest (lowest delta) first.
+             */
+            tags: components["schemas"]["TagSkill"][];
+        };
+        /** SplitWindow */
+        SplitWindow: {
+            /** End */
+            end: string;
+            /** Start */
+            start: string;
+        };
         /** Streak */
         Streak: {
             /**
@@ -448,6 +741,36 @@ export interface components {
             /** Tag */
             tag: string;
         };
+        /** TagSkill */
+        TagSkill: {
+            /**
+             * Delta
+             * @description theta - the global skill (negative = weaker).
+             */
+            delta: number;
+            /**
+             * Delta Sigma
+             * @description Posterior sd of delta: use it to judge whether a tag is really weaker.
+             */
+            delta_sigma: number | null;
+            /**
+             * N Obs
+             * @description Attempts on rated problems with this tag.
+             */
+            n_obs: number;
+            /**
+             * Sigma
+             * @description Posterior sd of theta (Laplace). Mostly the shared uncertainty of the overall level, so it is similar for every tag.
+             */
+            sigma: number;
+            /** Tag */
+            tag: string;
+            /**
+             * Theta
+             * @description Skill estimate on the problem-rating scale.
+             */
+            theta: number;
+        };
         /** Upsolve */
         Upsolve: {
             /** Handle */
@@ -523,6 +846,20 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /** ViewMetrics */
+        ViewMetrics: {
+            candidate_recall: components["schemas"]["Estimate"];
+            /** Differences */
+            differences: {
+                [key: string]: components["schemas"]["MethodMetrics"];
+            };
+            /** Methods */
+            methods: {
+                [key: string]: components["schemas"]["MethodMetrics"];
+            };
+            /** Queries */
+            queries: number;
         };
     };
     responses: never;
@@ -741,6 +1078,87 @@ export interface operations {
             };
         };
     };
+    recommendations_api_v1_handles__handle__recommendations_get: {
+        parameters: {
+            query?: {
+                /** @description `ltr` (LightGBM ranker) or `baseline` (B2 weak-tag heuristic). */
+                strategy?: "ltr" | "baseline";
+            };
+            header?: never;
+            path: {
+                /** @description Codeforces handle (case-insensitive). */
+                handle: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Recommendations"];
+                };
+            };
+            /** @description `not_synced`: call `POST /handles/{h}/sync` first */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    skills_api_v1_handles__handle__skills_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Codeforces handle (case-insensitive). */
+                handle: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Skills"];
+                };
+            };
+            /** @description `not_synced`: call `POST /handles/{h}/sync` first */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     sync_handle_api_v1_handles__handle__sync_post: {
         parameters: {
             query?: never;
@@ -803,6 +1221,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthResponse"];
+                };
+            };
+        };
+    };
+    model_card_api_v1_model_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelCard"];
                 };
             };
         };

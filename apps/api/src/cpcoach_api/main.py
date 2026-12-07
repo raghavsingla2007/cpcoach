@@ -19,11 +19,13 @@ from .db.session import create_engine, create_session_factory
 from .errors import register_error_handlers
 from .logging import configure_logging
 from .middleware import REQUEST_ID_HEADER, RequestContextMiddleware, UnhandledErrorMiddleware
+from .ml_runtime.model import load_model
 from .ratelimit import DEFAULT_TRUSTED, RateLimitConfig, RateLimitMiddleware, parse_networks
-from .routers import analytics, handles, health
+from .routers import analytics, handles, health, model, recommendations
 from .services.analytics import AnalyticsService
 from .services.catalog import refresh_catalog_in_background
 from .services.codeforces import CodeforcesGateway
+from .services.recommender import RecommenderService
 from .services.sync import HandleSyncService, SyncPolicy
 
 API_PREFIX = "/api/v1"
@@ -34,6 +36,9 @@ logger = structlog.stdlib.get_logger("cpcoach_api.main")
 def _lifespan(settings: Settings) -> Callable[[FastAPI], AbstractAsyncContextManager[None]]:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        # The model bundle first: a bundle that fails its sha256 / feature-spec checks stops the
+        # process here (fail fast) instead of serving a mismatched model.
+        app.state.model = load_model(settings.model_dir)
         # One engine per process; it connects lazily, so startup never waits for Neon.
         engine = None
         if settings.database_url is not None:
@@ -47,6 +52,11 @@ def _lifespan(settings: Settings) -> Callable[[FastAPI], AbstractAsyncContextMan
         cf = CodeforcesGateway.from_settings(settings)
         app.state.cf = cf
 
+        app.state.recommender = (
+            RecommenderService(app.state.db_sessions, app.state.model)
+            if app.state.db_sessions is not None
+            else None
+        )
         app.state.sync = (
             HandleSyncService(
                 app.state.db_sessions,
@@ -56,6 +66,7 @@ def _lifespan(settings: Settings) -> Callable[[FastAPI], AbstractAsyncContextMan
                     page_size=settings.sync_page_size,
                     max_incremental_pages=settings.sync_max_incremental_pages,
                 ),
+                on_synced=app.state.recommender.on_synced,
             )
             if app.state.db_sessions is not None
             else None
@@ -102,6 +113,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     v1.include_router(health.router)
     v1.include_router(handles.router)
     v1.include_router(analytics.router)
+    v1.include_router(recommendations.router)
+    v1.include_router(model.router)
     app.include_router(v1)
 
     # add_middleware prepends: the last one added is the outermost. Order (outermost first):

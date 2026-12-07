@@ -1,11 +1,11 @@
 # Docker build context = repo root (render.yaml: dockerContext "."). Allowlist: send only what
-# apps/api/Dockerfile copies. Add new paths here when the image needs them (apps/api/models/
-# in task 27/28).
+# apps/api/Dockerfile copies. Add new paths here when the image needs them.
 *
 !pyproject.toml
 !uv.lock
 !apps/api/pyproject.toml
 !apps/api/src/
+!apps/api/models/
 !packages/cf_client/pyproject.toml
 !packages/cf_client/README.md
 !packages/cf_client/src/

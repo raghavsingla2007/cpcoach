@@ -14,6 +14,9 @@
    is upserted, so verdicts of recent in-queue or hacked submissions are refreshed.
 4. One transaction: profile, unseen problems, submissions, rating history, and the handle's
    attempts recomputed with ``core.attempts`` (the same code the ML pipeline uses).
+5. ``on_synced`` (``RecommenderService.on_synced``): mark ``solved_at`` on earlier
+   recommendations, supersede today's lists, refit skills. A failure there is logged and does
+   not fail the sync (the next skills/recommendations request recomputes).
 
 No DB connection is held while waiting on Codeforces.
 """
@@ -23,7 +26,7 @@ from __future__ import annotations
 import time
 import weakref
 from asyncio import Lock
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Literal
@@ -102,11 +105,13 @@ class HandleSyncService:
         *,
         policy: SyncPolicy | None = None,
         clock: Callable[[], datetime] = utcnow,
+        on_synced: Callable[[int], Awaitable[None]] | None = None,
     ) -> None:
         self._sessions = sessions
         self._cf = cf
         self.policy = policy or SyncPolicy()
         self._clock = clock
+        self._on_synced = on_synced
         # Entries vanish once no request holds or waits on the lock.
         self._locks: weakref.WeakValueDictionary[str, Lock] = weakref.WeakValueDictionary()
 
@@ -163,6 +168,11 @@ class HandleSyncService:
         fetched = await self._fetch(handle, watermark)
         first_sync = watermark is None
         row, new, counts = await self._store(fetched, now)
+        if self._on_synced is not None:
+            try:
+                await self._on_synced(row.id)
+            except Exception:
+                logger.exception("post-sync refresh failed", handle=row.handle)
         result = SyncResult(
             handle=row,
             status="synced",
@@ -310,8 +320,6 @@ class HandleSyncService:
                 last_submission_id=newest,
                 contest_count=len(rating_rows),
             )
-            # TODO(task 28): refit skills and drop today's recommendation lists here; mark
-            # solved_at on earlier recommendation items (online hit rate).
             counts = await repo.counts(session, handle_row.id)
             await session.refresh(handle_row)
         return handle_row, new, counts

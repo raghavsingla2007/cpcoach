@@ -96,6 +96,59 @@
         "title": "ContextStats",
         "type": "object"
       },
+      "Estimate": {
+        "properties": {
+          "hi": {
+            "title": "Hi",
+            "type": "number"
+          },
+          "lo": {
+            "title": "Lo",
+            "type": "number"
+          },
+          "mean": {
+            "title": "Mean",
+            "type": "number"
+          }
+        },
+        "required": [
+          "mean",
+          "lo",
+          "hi"
+        ],
+        "title": "Estimate",
+        "type": "object"
+      },
+      "Gate": {
+        "properties": {
+          "b2_ndcg": {
+            "$ref": "#/components/schemas/Estimate"
+          },
+          "difference": {
+            "$ref": "#/components/schemas/Estimate"
+          },
+          "ltr_ndcg": {
+            "$ref": "#/components/schemas/Estimate"
+          },
+          "passed": {
+            "title": "Passed",
+            "type": "boolean"
+          },
+          "rule": {
+            "title": "Rule",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rule",
+          "passed",
+          "ltr_ndcg",
+          "b2_ndcg",
+          "difference"
+        ],
+        "title": "Gate",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -233,8 +286,18 @@
             "title": "Db",
             "type": "string"
           },
+          "gate_passed": {
+            "description": "False: recommendations fall back to B2.",
+            "title": "Gate Passed",
+            "type": "boolean"
+          },
           "git_sha": {
             "title": "Git Sha",
+            "type": "string"
+          },
+          "model_version": {
+            "description": "Loaded model bundle (snapshot + metadata hash).",
+            "title": "Model Version",
             "type": "string"
           },
           "status": {
@@ -252,9 +315,197 @@
           "version",
           "git_sha",
           "db",
-          "cf_last_ok_at"
+          "cf_last_ok_at",
+          "model_version",
+          "gate_passed"
         ],
         "title": "HealthResponse",
+        "type": "object"
+      },
+      "MethodMetrics": {
+        "properties": {
+          "ndcg": {
+            "$ref": "#/components/schemas/Estimate"
+          },
+          "recall": {
+            "$ref": "#/components/schemas/Estimate"
+          }
+        },
+        "required": [
+          "ndcg",
+          "recall"
+        ],
+        "title": "MethodMetrics",
+        "type": "object"
+      },
+      "ModelCard": {
+        "properties": {
+          "crawl_date": {
+            "title": "Crawl Date",
+            "type": "string"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "default_strategy": {
+            "enum": [
+              "ltr",
+              "baseline"
+            ],
+            "title": "Default Strategy",
+            "type": "string"
+          },
+          "gate": {
+            "$ref": "#/components/schemas/Gate"
+          },
+          "gate_passed": {
+            "title": "Gate Passed",
+            "type": "boolean"
+          },
+          "git_sha": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Commit the bundle was exported from.",
+            "title": "Git Sha"
+          },
+          "headline_pair": {
+            "title": "Headline Pair",
+            "type": "string"
+          },
+          "k": {
+            "title": "K",
+            "type": "integer"
+          },
+          "model_version": {
+            "title": "Model Version",
+            "type": "string"
+          },
+          "n_features": {
+            "title": "N Features",
+            "type": "integer"
+          },
+          "online": {
+            "description": "Recommended problems solved within the window (lists >= window old; small n, logged usage only).",
+            "items": {
+              "$ref": "#/components/schemas/OnlineHitRate"
+            },
+            "title": "Online",
+            "type": "array"
+          },
+          "online_hit_window_days": {
+            "title": "Online Hit Window Days",
+            "type": "integer"
+          },
+          "skill_model_test": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skill Model Test"
+          },
+          "snapshot": {
+            "title": "Snapshot",
+            "type": "string"
+          },
+          "splits": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/SplitWindow"
+            },
+            "title": "Splits",
+            "type": "object"
+          },
+          "test_metrics": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ViewMetrics"
+            },
+            "description": "Keyed by view: `all` queries and `with_positive` (>= 1 positive candidate).",
+            "title": "Test Metrics",
+            "type": "object"
+          }
+        },
+        "required": [
+          "model_version",
+          "gate_passed",
+          "default_strategy",
+          "snapshot",
+          "crawl_date",
+          "git_sha",
+          "created_at",
+          "splits",
+          "k",
+          "test_metrics",
+          "headline_pair",
+          "gate",
+          "skill_model_test",
+          "n_features",
+          "online_hit_window_days",
+          "online"
+        ],
+        "title": "ModelCard",
+        "type": "object"
+      },
+      "OnlineHitRate": {
+        "properties": {
+          "handles": {
+            "title": "Handles",
+            "type": "integer"
+          },
+          "hit_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "hits / items (null if no items yet).",
+            "title": "Hit Rate"
+          },
+          "hits": {
+            "title": "Hits",
+            "type": "integer"
+          },
+          "items": {
+            "title": "Items",
+            "type": "integer"
+          },
+          "lists": {
+            "title": "Lists",
+            "type": "integer"
+          },
+          "strategy": {
+            "enum": [
+              "ltr",
+              "baseline"
+            ],
+            "title": "Strategy",
+            "type": "string"
+          }
+        },
+        "required": [
+          "strategy",
+          "lists",
+          "handles",
+          "items",
+          "hits",
+          "hit_rate"
+        ],
+        "title": "OnlineHitRate",
         "type": "object"
       },
       "Overview": {
@@ -494,6 +745,291 @@
           "rated_at"
         ],
         "title": "RatingPointOut",
+        "type": "object"
+      },
+      "Reason": {
+        "properties": {
+          "data": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "title": "Data",
+            "type": "object"
+          },
+          "kind": {
+            "description": "upsolve | weak_tag | recent_contest | retry | stale_tag | stretch | consolidate | level | solve_chance",
+            "title": "Kind",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "text"
+        ],
+        "title": "Reason",
+        "type": "object"
+      },
+      "Recommendations": {
+        "properties": {
+          "cached": {
+            "description": "True if this list was stored earlier today.",
+            "title": "Cached",
+            "type": "boolean"
+          },
+          "fallback_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "gate_failed",
+                  "cold_start"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why `baseline` was served for an `ltr` request (null otherwise).",
+            "title": "Fallback Reason"
+          },
+          "for_date": {
+            "description": "UTC date the list is for.",
+            "format": "date",
+            "title": "For Date",
+            "type": "string"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "handle": {
+            "title": "Handle",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RecommendedProblem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "model_version": {
+            "title": "Model Version",
+            "type": "string"
+          },
+          "requested_strategy": {
+            "enum": [
+              "ltr",
+              "baseline"
+            ],
+            "title": "Requested Strategy",
+            "type": "string"
+          },
+          "strategy": {
+            "description": "The strategy actually served.",
+            "enum": [
+              "ltr",
+              "baseline"
+            ],
+            "title": "Strategy",
+            "type": "string"
+          }
+        },
+        "required": [
+          "handle",
+          "for_date",
+          "requested_strategy",
+          "strategy",
+          "fallback_reason",
+          "model_version",
+          "generated_at",
+          "cached",
+          "items"
+        ],
+        "title": "Recommendations",
+        "type": "object"
+      },
+      "RecommendedProblem": {
+        "properties": {
+          "contest_id": {
+            "title": "Contest Id",
+            "type": "integer"
+          },
+          "est_solve_chance": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Skill-model P(solve), 0-1.",
+            "title": "Est Solve Chance"
+          },
+          "index": {
+            "title": "Index",
+            "type": "string"
+          },
+          "is_upsolve": {
+            "title": "Is Upsolve",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "rank": {
+            "title": "Rank",
+            "type": "integer"
+          },
+          "rating": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rating"
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/Reason"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "score": {
+            "description": "Ranker score (LTR) or B2 heuristic score (baseline).",
+            "title": "Score",
+            "type": "number"
+          },
+          "solved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set once a later sync sees a solve.",
+            "title": "Solved At"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rank",
+          "contest_id",
+          "index",
+          "name",
+          "rating",
+          "tags",
+          "url",
+          "score",
+          "est_solve_chance",
+          "is_upsolve",
+          "reasons",
+          "solved_at"
+        ],
+        "title": "RecommendedProblem",
+        "type": "object"
+      },
+      "Skills": {
+        "properties": {
+          "computed_at": {
+            "format": "date-time",
+            "title": "Computed At",
+            "type": "string"
+          },
+          "global_skill": {
+            "$ref": "#/components/schemas/TagSkill",
+            "description": "The `_global` skill (rating + global offset)."
+          },
+          "handle": {
+            "title": "Handle",
+            "type": "string"
+          },
+          "model_version": {
+            "title": "Model Version",
+            "type": "string"
+          },
+          "rating": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Current Codeforces rating (null if unrated).",
+            "title": "Rating"
+          },
+          "tags": {
+            "description": "Every algorithm tag, weakest (lowest delta) first.",
+            "items": {
+              "$ref": "#/components/schemas/TagSkill"
+            },
+            "title": "Tags",
+            "type": "array"
+          }
+        },
+        "required": [
+          "handle",
+          "model_version",
+          "computed_at",
+          "rating",
+          "global_skill",
+          "tags"
+        ],
+        "title": "Skills",
+        "type": "object"
+      },
+      "SplitWindow": {
+        "properties": {
+          "end": {
+            "title": "End",
+            "type": "string"
+          },
+          "start": {
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "SplitWindow",
         "type": "object"
       },
       "Streak": {
@@ -739,6 +1275,56 @@
         "title": "TagRow",
         "type": "object"
       },
+      "TagSkill": {
+        "properties": {
+          "delta": {
+            "description": "theta - the global skill (negative = weaker).",
+            "title": "Delta",
+            "type": "number"
+          },
+          "delta_sigma": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Posterior sd of delta: use it to judge whether a tag is really weaker.",
+            "title": "Delta Sigma"
+          },
+          "n_obs": {
+            "description": "Attempts on rated problems with this tag.",
+            "title": "N Obs",
+            "type": "integer"
+          },
+          "sigma": {
+            "description": "Posterior sd of theta (Laplace). Mostly the shared uncertainty of the overall level, so it is similar for every tag.",
+            "title": "Sigma",
+            "type": "number"
+          },
+          "tag": {
+            "title": "Tag",
+            "type": "string"
+          },
+          "theta": {
+            "description": "Skill estimate on the problem-rating scale.",
+            "title": "Theta",
+            "type": "number"
+          }
+        },
+        "required": [
+          "tag",
+          "theta",
+          "sigma",
+          "n_obs",
+          "delta",
+          "delta_sigma"
+        ],
+        "title": "TagSkill",
+        "type": "object"
+      },
       "Upsolve": {
         "properties": {
           "handle": {
@@ -919,6 +1505,39 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "ViewMetrics": {
+        "properties": {
+          "candidate_recall": {
+            "$ref": "#/components/schemas/Estimate"
+          },
+          "differences": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/MethodMetrics"
+            },
+            "title": "Differences",
+            "type": "object"
+          },
+          "methods": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/MethodMetrics"
+            },
+            "title": "Methods",
+            "type": "object"
+          },
+          "queries": {
+            "title": "Queries",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "queries",
+          "methods",
+          "differences",
+          "candidate_recall"
+        ],
+        "title": "ViewMetrics",
         "type": "object"
       }
     }
@@ -1206,6 +1825,120 @@
         ]
       }
     },
+    "/api/v1/handles/{handle}/recommendations": {
+      "get": {
+        "description": "Today's top 10 problems with scores and reasons, computed once per (handle, UTC day,\nstrategy, model version) and stored. `ltr` falls back to `baseline` with `fallback_reason`\n`gate_failed` (no shippable ranker) or `cold_start` (< 30 submissions or no practice).",
+        "operationId": "recommendations_api_v1_handles__handle__recommendations_get",
+        "parameters": [
+          {
+            "description": "Codeforces handle (case-insensitive).",
+            "in": "path",
+            "name": "handle",
+            "required": true,
+            "schema": {
+              "description": "Codeforces handle (case-insensitive).",
+              "pattern": "^[A-Za-z0-9_.-]{3,24}$",
+              "title": "Handle",
+              "type": "string"
+            }
+          },
+          {
+            "description": "`ltr` (LightGBM ranker) or `baseline` (B2 weak-tag heuristic).",
+            "in": "query",
+            "name": "strategy",
+            "required": false,
+            "schema": {
+              "default": "ltr",
+              "description": "`ltr` (LightGBM ranker) or `baseline` (B2 weak-tag heuristic).",
+              "enum": [
+                "ltr",
+                "baseline"
+              ],
+              "title": "Strategy",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recommendations"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "`not_synced`: call `POST /handles/{h}/sync` first"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Recommendations",
+        "tags": [
+          "recommendations"
+        ]
+      }
+    },
+    "/api/v1/handles/{handle}/skills": {
+      "get": {
+        "description": "Per-tag skill theta ± sigma and attempt counts (per-tag IRT with shrinkage, PLAN.md §5.2),\nweakest first. Refit on every sync.",
+        "operationId": "skills_api_v1_handles__handle__skills_get",
+        "parameters": [
+          {
+            "description": "Codeforces handle (case-insensitive).",
+            "in": "path",
+            "name": "handle",
+            "required": true,
+            "schema": {
+              "description": "Codeforces handle (case-insensitive).",
+              "pattern": "^[A-Za-z0-9_.-]{3,24}$",
+              "title": "Handle",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Skills"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "`not_synced`: call `POST /handles/{h}/sync` first"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Skills",
+        "tags": [
+          "recommendations"
+        ]
+      }
+    },
     "/api/v1/handles/{handle}/sync": {
       "post": {
         "description": "Synchronous sync from Codeforces (debounced to once per 5 minutes per handle).",
@@ -1260,7 +1993,7 @@
     },
     "/api/v1/health": {
       "get": {
-        "description": "Liveness, DB ping and the last successful Codeforces call. ``model_version``: task 28.",
+        "description": "Liveness, DB ping, the last successful Codeforces call and the loaded model version.",
         "operationId": "health_api_v1_health_get",
         "responses": {
           "200": {
@@ -1277,6 +2010,28 @@
         "summary": "Health",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/api/v1/model": {
+      "get": {
+        "description": "Bundle metadata (data, split dates, offline test metrics with CIs, gate) and the online\nhit rate of served lists.",
+        "operationId": "model_card_api_v1_model_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelCard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Model Card",
+        "tags": [
+          "model"
         ]
       }
     }
