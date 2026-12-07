@@ -87,3 +87,4 @@ Package-scoped examples: `uv run --package cpcoach-core pytest`, `pnpm --dir app
 Use Conventional Commits: `type(scope): summary`.
 - Types: feat, fix, test, docs, chore, build, ci, refactor, perf.
 - Scopes: api, web, ml, core, cf-client, sync, db, deploy.
+- Never add Co-Authored-By or any other trailers; plain conventional-commit messages only.
