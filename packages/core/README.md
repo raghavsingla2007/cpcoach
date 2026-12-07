@@ -13,8 +13,9 @@ train/serve parity (PLAN.md §1, §5).
 | `user_state` | 21 | Everything known about a user as of T (attempts, skills, per-problem state) |
 | `popularity` | 21 | As-of-T solve counts from the crawl (frozen counts for serving) |
 | `candidates` | 21 | <= 200 candidates per (user, T): upsolves + "trending" rating window |
-| `baselines` | 21 | B1 popularity, B2 weak-tag x Gaussian heuristic |
+| `baselines` | 21, 25 | B1 popularity, B2 weak-tag x Gaussian heuristic, B3 contest recency (eval only) |
 | `features` | 22 | Point-in-time ranking features + `FEATURE_SPEC` (`feature_spec.json`) |
+| `bundle` | 27 | Model bundle files in `apps/api/models/`: loading, sha256 checks, gate mode |
 
 Only numpy is allowed as a third-party dependency (the API imports core on Render's 512 MB
 free plan; `apps/api/tests/test_runtime_footprint.py` enforces it).

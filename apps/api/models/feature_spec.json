@@ -1,0 +1,261 @@
+{
+  "version": 1,
+  "features": [
+    {
+      "name": "user_rating",
+      "dtype": "float32"
+    },
+    {
+      "name": "user_rated",
+      "dtype": "float32"
+    },
+    {
+      "name": "user_max_rating_3y",
+      "dtype": "float32"
+    },
+    {
+      "name": "user_rating_slope_5",
+      "dtype": "float32"
+    },
+    {
+      "name": "user_contests_3y",
+      "dtype": "float32"
+    },
+    {
+      "name": "user_days_since_contest",
+      "dtype": "float32"
+    },
+    {
+      "name": "user_subs_30d",
+      "dtype": "float32"
+    },
+    {
+      "name": "user_solve_rate_30d",
+      "dtype": "float32"
+    },
+    {
+      "name": "user_theta_global",
+      "dtype": "float32"
+    },
+    {
+      "name": "prob_rating",
+      "dtype": "float32"
+    },
+    {
+      "name": "tag_2_sat",
+      "dtype": "float32"
+    },
+    {
+      "name": "tag_binary_search",
+      "dtype": "float32"
+    },
+    {
+      "name": "tag_bitmasks",
+      "dtype": "float32"
+    },
+    {
+      "name": "tag_brute_force",
+      "dtype": "float32"
+    },
+    {
+      "name": "tag_chinese_remainder_theorem",
+      "dtype": "float32"
+    },
+    {
+      "name": "tag_combinatorics",
+      "dtype": "float32"
+    },
+    {
+      "name": "tag_communication",
+      "dtype": "float32"
+    },
+    {
+      "name": "tag_constructive_algorithms",
+      "dtype": "float32"
+    },
+    {
+      "name": "tag_data_structures",
+      "dtype": "float32"
+    },
+    {
+      "name": "tag_dfs_and_similar",
+      "dtype": "float32"
+    },
+    {
+      "name": "tag_divide_and_conquer",
+      "dtype": "float32"
+    },
+    {
+      "name": "tag_dp",
+      "dtype": "float32"
+    },
+    {
+      "name": "tag_dsu",
+      "dtype": "float32"
+    },
+    {
+      "name": "tag_expression_parsing",
+      "dtype": "float32"
+    },
+    {
+      "name": "tag_fft",
+      "dtype": "float32"
+    },
+    {
+      "name": "tag_flows",
+      "dtype": "float32"
+    },
+    {
+      "name": "tag_games",
+      "dtype": "float32"
+    },
+    {
+      "name": "tag_geometry",
+      "dtype": "float32"
+    },
+    {
+      "name": "tag_graph_matchings",
+      "dtype": "float32"
+    },
+    {
+      "name": "tag_graphs",
+      "dtype": "float32"
+    },
+    {
+      "name": "tag_greedy",
+      "dtype": "float32"
+    },
+    {
+      "name": "tag_hashing",
+      "dtype": "float32"
+    },
+    {
+      "name": "tag_implementation",
+      "dtype": "float32"
+    },
+    {
+      "name": "tag_interactive",
+      "dtype": "float32"
+    },
+    {
+      "name": "tag_math",
+      "dtype": "float32"
+    },
+    {
+      "name": "tag_matrices",
+      "dtype": "float32"
+    },
+    {
+      "name": "tag_meet_in_the_middle",
+      "dtype": "float32"
+    },
+    {
+      "name": "tag_number_theory",
+      "dtype": "float32"
+    },
+    {
+      "name": "tag_probabilities",
+      "dtype": "float32"
+    },
+    {
+      "name": "tag_schedules",
+      "dtype": "float32"
+    },
+    {
+      "name": "tag_shortest_paths",
+      "dtype": "float32"
+    },
+    {
+      "name": "tag_sortings",
+      "dtype": "float32"
+    },
+    {
+      "name": "tag_string_suffix_structures",
+      "dtype": "float32"
+    },
+    {
+      "name": "tag_strings",
+      "dtype": "float32"
+    },
+    {
+      "name": "tag_ternary_search",
+      "dtype": "float32"
+    },
+    {
+      "name": "tag_trees",
+      "dtype": "float32"
+    },
+    {
+      "name": "tag_two_pointers",
+      "dtype": "float32"
+    },
+    {
+      "name": "div_unknown",
+      "dtype": "float32"
+    },
+    {
+      "name": "div_div1",
+      "dtype": "float32"
+    },
+    {
+      "name": "div_div2",
+      "dtype": "float32"
+    },
+    {
+      "name": "div_div3",
+      "dtype": "float32"
+    },
+    {
+      "name": "div_div4",
+      "dtype": "float32"
+    },
+    {
+      "name": "div_div1_2",
+      "dtype": "float32"
+    },
+    {
+      "name": "prob_index",
+      "dtype": "float32"
+    },
+    {
+      "name": "prob_age_days",
+      "dtype": "float32"
+    },
+    {
+      "name": "prob_log_popularity",
+      "dtype": "float32"
+    },
+    {
+      "name": "rating_gap",
+      "dtype": "float32"
+    },
+    {
+      "name": "p_solve",
+      "dtype": "float32"
+    },
+    {
+      "name": "skill_gap_min",
+      "dtype": "float32"
+    },
+    {
+      "name": "skill_gap_mean",
+      "dtype": "float32"
+    },
+    {
+      "name": "weakness",
+      "dtype": "float32"
+    },
+    {
+      "name": "days_since_tag_practice",
+      "dtype": "float32"
+    },
+    {
+      "name": "is_upsolve",
+      "dtype": "float32"
+    },
+    {
+      "name": "prior_failed_attempt",
+      "dtype": "float32"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "tau": 300.0,
+  "h_days": 90.0,
+  "b_ctx": {
+    "contest": 0.75426,
+    "practice": 2.975251,
+    "virtual": 0.437544,
+    "upsolve": 2.904837
+  },
+  "tau_global": 500.0,
+  "unrated_mean": 1200.0,
+  "unrated_sd": 350.0,
+  "use_tags": true,
+  "use_global": true
+}

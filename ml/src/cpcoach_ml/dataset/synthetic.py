@@ -141,3 +141,175 @@ def write_snapshot(path: Path, tables: dict[str, pl.DataFrame]) -> Path:
         )
     )
     return path
+
+
+# --------------------------------------------------------------------------- raw crawl fixture
+def synthetic_raw_crawl(raw: Path, n_users: int = 30, seed: int = 0) -> Path:
+    """A small synthetic Codeforces world written as **raw crawl files** (the crawler's format:
+    one gzip member per JSON line + ``sample.json`` + ``manifest.json``), for the end-to-end
+    pipeline smoke test (raw -> ``build_snapshot`` -> queries -> train -> eval -> export).
+
+    Users take part in rated rounds (contest submissions + rating changes), then practise:
+    mostly recent rounds near their rating, upsolves of rounds they took part in, with solves
+    drawn from the skill model, so the ranking task has real (recency and difficulty) signal.
+    """
+    import gzip
+    from datetime import UTC, datetime
+
+    rng = np.random.default_rng(seed)
+    n_contests = 120
+    contests: list[dict[str, Any]] = [
+        {
+            "id": 1000 + i,
+            "name": f"Codeforces Round {1000 + i} (Div. {1 + i % 3})",
+            "type": "CF",
+            "phase": "FINISHED",
+            "frozen": False,
+            "durationSeconds": 7200,
+            "startTimeSeconds": C - (n_contests - i) * 6 * DAY,
+        }
+        for i in range(n_contests)
+    ]
+    tags = (["dp"], ["greedy"], ["math", "greedy"], ["graphs"], ["dp", "math"], ["strings"])
+    problems: list[dict[str, Any]] = [
+        {
+            "contestId": c["id"],
+            "index": idx,
+            "name": f"P{c['id']}{idx}",
+            "type": "PROGRAMMING",
+            "rating": 800 + 300 * k + 100 * (c["id"] % 3),
+            "tags": tags[(c["id"] + k) % len(tags)],
+        }
+        for c in contests
+        for k, idx in enumerate("ABCDEF")
+    ]
+    by_contest = {c["id"]: [p for p in problems if p["contestId"] == c["id"]] for c in contests}
+    starts = np.array([c["startTimeSeconds"] for c in contests], dtype=np.float64)
+
+    users: list[dict[str, Any]] = []
+    sample: list[dict[str, Any]] = []
+    statuses: list[dict[str, Any]] = []
+    changes: dict[int, list[dict[str, Any]]] = {}
+    sid = 1
+    for u in range(n_users):
+        handle = f"syn{u:03d}"
+        rating = float(rng.uniform(900, 2300))
+        dp_offset = float(rng.choice([-300.0, 0.0, 300.0]))
+        subs: list[dict[str, Any]] = []
+
+        def add(
+            p: dict[str, Any],
+            t: int,
+            ptype: str,
+            verdict: str,
+            h: str = handle,
+            out: list[dict[str, Any]] = subs,
+        ) -> None:
+            nonlocal sid
+            out.append(
+                {
+                    "id": sid,
+                    "contestId": p["contestId"],
+                    "creationTimeSeconds": int(t),
+                    "relativeTimeSeconds": 2147483647,
+                    "problem": p,
+                    "author": {"members": [{"handle": h}], "participantType": ptype,
+                               "ghost": False},
+                    "programmingLanguage": "C++20",
+                    "verdict": verdict,
+                    "testset": "TESTS",
+                    "passedTestCount": 1,
+                }
+            )  # fmt: skip
+            sid += 1
+
+        def p_solve(
+            p: dict[str, Any], bias: float, r: float = rating, dp: float = dp_offset
+        ) -> float:
+            off = dp if "dp" in p["tags"] else 0.0
+            return float(sigmoid(np.array([K * (r + off - p["rating"]) + bias]))[0])
+
+        shown = 1500
+        took_part: list[int] = []
+        for i, c in enumerate(contests):
+            if i % 8 != u % 8:
+                continue
+            t0 = c["startTimeSeconds"]
+            took_part.append(c["id"])
+            for k, p in enumerate(by_contest[c["id"]]):
+                if rng.random() < p_solve(p, 0.5):
+                    add(p, t0 + 600 * (k + 1), "CONTESTANT", "OK")
+                elif k < 4:
+                    add(p, t0 + 600 * (k + 1), "CONTESTANT", "WRONG_ANSWER")
+            new = int(shown + rng.integers(-40, 60))
+            changes.setdefault(c["id"], []).append(
+                {"contestId": c["id"], "contestName": c["name"], "handle": handle,
+                 "rank": 1 + u, "ratingUpdateTimeSeconds": t0 + 4 * 3600,
+                 "oldRating": shown, "newRating": new}
+            )  # fmt: skip
+            shown = new
+        for t in np.sort(rng.uniform(C - 700 * DAY, C - DAY, 420)):
+            open_ = np.flatnonzero(starts + 7200 < t)
+            if len(open_) == 0:
+                continue
+            ups = [i for i in open_ if contests[i]["id"] in took_part]
+            if ups and rng.random() < 0.15:
+                ci = int(rng.choice(ups))
+            else:  # recent rounds are much more likely to be practised
+                w = np.exp(-(t - starts[open_]) / (45 * DAY))
+                ci = int(rng.choice(open_, p=w / w.sum()))
+            cands = by_contest[contests[ci]["id"]]
+            near = np.exp(-(((np.array([p["rating"] for p in cands]) - rating - 50) / 250) ** 2))
+            p = cands[int(rng.choice(len(cands), p=near / near.sum()))]
+            if rng.random() < 0.25:
+                add(p, int(t), "PRACTICE", "WRONG_ANSWER")
+            if rng.random() < p_solve(p, 1.5):
+                add(p, int(t) + 120, "PRACTICE", "OK")
+        users.append(
+            {"handle": handle, "rating": shown, "maxRating": shown, "rank": "x",
+             "lastOnlineTimeSeconds": C - DAY, "registrationTimeSeconds": C - 2000 * DAY}
+        )  # fmt: skip
+        sample.append({"handle": handle, "band": "x"})
+        subs.sort(key=lambda s: -s["id"])  # user.status is newest first
+        statuses.append({"method": "user.status", "key": handle, "result": subs})
+
+    records: dict[str, list[dict[str, Any]]] = {
+        "rated_list": [{"method": "user.ratedList", "key": None, "result": users}],
+        "contest_list": [{"method": "contest.list", "key": None, "result": contests}],
+        "rating_changes": [
+            {"method": "contest.ratingChanges", "key": str(cid), "result": rows}
+            for cid, rows in sorted(changes.items())
+        ],
+        "user_status": statuses,
+        "problemset": [
+            {
+                "method": "problemset.problems",
+                "key": None,
+                "result": {"problems": problems, "problemStatistics": []},
+            }
+        ],
+    }
+    raw.mkdir(parents=True)
+    sizes = {}
+    for name, recs in records.items():
+        path = raw / f"{name}.jsonl.gz"
+        with path.open("wb") as f:
+            for rec in recs:
+                line = json.dumps({"fetched_at": C, "params": {}, **rec}) + "\n"
+                f.write(gzip.compress(line.encode()))
+        sizes[path.name] = path.stat().st_size
+    (raw / "sample.json").write_text(json.dumps({"seed": seed, "users": sample}))
+    (raw / "manifest.json").write_text(
+        json.dumps(
+            {
+                "crawl_date": datetime.fromtimestamp(C, UTC).isoformat(),
+                "crawl_finished_at": datetime.fromtimestamp(C + 3600, UTC).isoformat(),
+                "status": "complete",
+                "limit": None,
+                "items": {},
+                "sample": {"seed": seed},
+                "files": sizes,
+            }
+        )
+    )
+    return raw
