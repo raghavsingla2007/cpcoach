@@ -19,7 +19,8 @@ from .db.session import create_engine, create_session_factory
 from .errors import register_error_handlers
 from .logging import configure_logging
 from .middleware import REQUEST_ID_HEADER, RequestContextMiddleware, UnhandledErrorMiddleware
-from .routers import handles, health
+from .routers import analytics, handles, health
+from .services.analytics import AnalyticsService
 from .services.catalog import refresh_catalog_in_background
 from .services.codeforces import CodeforcesGateway
 from .services.sync import HandleSyncService, SyncPolicy
@@ -59,6 +60,10 @@ def _lifespan(settings: Settings) -> Callable[[FastAPI], AbstractAsyncContextMan
             else None
         )
 
+        app.state.analytics = (
+            AnalyticsService(app.state.db_sessions) if app.state.db_sessions is not None else None
+        )
+
         catalog_task: asyncio.Task[None] | None = None
         if app.state.db_sessions is not None and settings.catalog_sync_on_startup:
             catalog_task = asyncio.create_task(
@@ -95,6 +100,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     v1 = APIRouter(prefix=API_PREFIX)
     v1.include_router(health.router)
     v1.include_router(handles.router)
+    v1.include_router(analytics.router)
     app.include_router(v1)
 
     # add_middleware prepends: the last one added is the outermost.

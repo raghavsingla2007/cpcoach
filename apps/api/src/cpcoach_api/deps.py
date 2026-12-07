@@ -5,12 +5,13 @@ from __future__ import annotations
 from collections.abc import AsyncIterator
 from typing import Annotated
 
-from fastapi import Depends, Request
+from fastapi import Depends, Path, Request
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from .db.session import SessionFactory
 from .errors import APIError
 from .services.codeforces import CodeforcesGateway
+from .services.sync import HANDLE_PATTERN
 
 
 def get_engine(request: Request) -> AsyncEngine | None:
@@ -41,3 +42,8 @@ CFDep = Annotated[CodeforcesGateway, Depends(get_cf)]
 EngineDep = Annotated[AsyncEngine | None, Depends(get_engine)]
 SessionFactoryDep = Annotated[SessionFactory, Depends(get_session_factory)]
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
+
+# PLAN.md §6: every ``/handles/{handle}`` route validates the handle with this pattern.
+HandlePath = Annotated[
+    str, Path(pattern=HANDLE_PATTERN, description="Codeforces handle (case-insensitive).")
+]

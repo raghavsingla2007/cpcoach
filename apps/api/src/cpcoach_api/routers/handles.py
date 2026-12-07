@@ -5,20 +5,17 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Path, Request
+from fastapi import APIRouter, Depends, Request
 
 from ..config import Settings, get_settings
 from ..db.models import CFHandle
+from ..deps import HandlePath
 from ..errors import APIError
 from ..repositories.handles import HandleCounts
 from ..schemas.handles import HandleCountsOut, HandleProfile, SyncSummary
-from ..services.sync import HANDLE_PATTERN, HandleSyncService
+from ..services.sync import HandleSyncService
 
 router = APIRouter(prefix="/handles", tags=["handles"])
-
-HandlePath = Annotated[
-    str, Path(pattern=HANDLE_PATTERN, description="Codeforces handle (case-insensitive).")
-]
 
 _ERRORS: dict[int | str, dict[str, object]] = {
     404: {"description": "`not_synced` / `handle_not_found`"},
