@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+    "/api/v1/contests/upcoming": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Upcoming
+         * @description Contests that have not started yet, soonest first (from the stored catalog).
+         */
+        get: operations["upcoming_api_v1_contests_upcoming_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/handles/{handle}": {
         parameters: {
             query?: never;
@@ -169,6 +189,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/handles/{handle}/whatif": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whatif
+         * @description **Estimated** rating change at ranks 1 ... 10000 and the break-even rank, computed with
+         *     the Codeforces rating formula on the participant pool of the most recent rated round of
+         *     the same division (`reference_contest_*`, `pool_size`). Label it as an estimate.
+         */
+        get: operations["whatif_api_v1_handles__handle__whatif_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health": {
         parameters: {
             query?: never;
@@ -234,6 +276,24 @@ export interface components {
             solved: number;
             /** Total */
             total: number;
+        };
+        /** ContestOut */
+        ContestOut: {
+            /**
+             * Division
+             * @description div1 | div2 | div3 | div4 | div1+2 (from the name).
+             */
+            division: string | null;
+            /** Duration S */
+            duration_s: number;
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Start Time */
+            start_time: string | null;
+            /** Url */
+            url: string;
         };
         /** ContextStats */
         ContextStats: {
@@ -771,6 +831,11 @@ export interface components {
              */
             theta: number;
         };
+        /** UpcomingContests */
+        UpcomingContests: {
+            /** Contests */
+            contests: components["schemas"]["ContestOut"][];
+        };
         /** Upsolve */
         Upsolve: {
             /** Handle */
@@ -861,6 +926,73 @@ export interface components {
             /** Queries */
             queries: number;
         };
+        /** WhatIf */
+        WhatIf: {
+            /** Assumptions */
+            assumptions: string[];
+            /**
+             * Bonus
+             * @description New-account bonus included in every delta (0 otherwise).
+             */
+            bonus: number;
+            /**
+             * Break Even Rank
+             * @description Worst rank with an estimated delta >= 0 (null: no rank breaks even).
+             */
+            break_even_rank: number | null;
+            contest: components["schemas"]["ContestOut"];
+            /**
+             * Effective Rating
+             * @description Rating used in the calculation (new accounts: displayed + hidden offset).
+             */
+            effective_rating: number;
+            /** Handle */
+            handle: string;
+            /**
+             * Is Estimate
+             * @description Always true: label the table as such.
+             * @default true
+             */
+            is_estimate: boolean;
+            /**
+             * Pool Size
+             * @description Participants in the reference pool used.
+             */
+            pool_size: number;
+            /**
+             * Rating
+             * @description Current displayed rating (0 if unrated).
+             */
+            rating: number;
+            /** Reference Contest Id */
+            reference_contest_id: number;
+            /** Reference Contest Name */
+            reference_contest_name: string;
+            /** Reference Division */
+            reference_division: string;
+            /** Rows */
+            rows: components["schemas"]["WhatIfRow"][];
+        };
+        /** WhatIfRow */
+        WhatIfRow: {
+            /**
+             * Beyond Pool
+             * @description The rank exceeds the reference pool (clamped).
+             */
+            beyond_pool: boolean;
+            /**
+             * Delta
+             * @description Estimated change of the displayed rating.
+             */
+            delta: number;
+            /**
+             * New Rating
+             * @description Displayed rating after the contest (estimate).
+             */
+            new_rating: number;
+            /** Rank */
+            rank: number;
+        };
     };
     responses: never;
     parameters: never;
@@ -870,6 +1002,26 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    upcoming_api_v1_contests_upcoming_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpcomingContests"];
+                };
+            };
+        };
+    };
     get_handle_api_v1_handles__handle__get: {
         parameters: {
             query?: never;
@@ -1195,6 +1347,53 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+            /** @description `cf_busy` / `cf_unavailable` (with `Retry-After`) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    whatif_api_v1_handles__handle__whatif_get: {
+        parameters: {
+            query: {
+                /** @description The (upcoming) contest. */
+                contest_id: number;
+            };
+            header?: never;
+            path: {
+                /** @description Codeforces handle (case-insensitive). */
+                handle: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatIf"];
+                };
+            };
+            /** @description `not_synced` / `contest_not_found` / `no_reference_contest` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `division_unknown`: not a Div. 1/2/3/4 round */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description `cf_busy` / `cf_unavailable` (with `Retry-After`) */
             503: {

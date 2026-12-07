@@ -55,6 +55,60 @@
         "title": "AttemptStats",
         "type": "object"
       },
+      "ContestOut": {
+        "properties": {
+          "division": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "div1 | div2 | div3 | div4 | div1+2 (from the name).",
+            "title": "Division"
+          },
+          "duration_s": {
+            "title": "Duration S",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "start_time": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Time"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "division",
+          "start_time",
+          "duration_s",
+          "url"
+        ],
+        "title": "ContestOut",
+        "type": "object"
+      },
       "ContextStats": {
         "properties": {
           "attempts": {
@@ -1325,6 +1379,22 @@
         "title": "TagSkill",
         "type": "object"
       },
+      "UpcomingContests": {
+        "properties": {
+          "contests": {
+            "items": {
+              "$ref": "#/components/schemas/ContestOut"
+            },
+            "title": "Contests",
+            "type": "array"
+          }
+        },
+        "required": [
+          "contests"
+        ],
+        "title": "UpcomingContests",
+        "type": "object"
+      },
       "Upsolve": {
         "properties": {
           "handle": {
@@ -1539,6 +1609,128 @@
         ],
         "title": "ViewMetrics",
         "type": "object"
+      },
+      "WhatIf": {
+        "properties": {
+          "assumptions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Assumptions",
+            "type": "array"
+          },
+          "bonus": {
+            "description": "New-account bonus included in every delta (0 otherwise).",
+            "title": "Bonus",
+            "type": "integer"
+          },
+          "break_even_rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Worst rank with an estimated delta >= 0 (null: no rank breaks even).",
+            "title": "Break Even Rank"
+          },
+          "contest": {
+            "$ref": "#/components/schemas/ContestOut"
+          },
+          "effective_rating": {
+            "description": "Rating used in the calculation (new accounts: displayed + hidden offset).",
+            "title": "Effective Rating",
+            "type": "integer"
+          },
+          "handle": {
+            "title": "Handle",
+            "type": "string"
+          },
+          "is_estimate": {
+            "default": true,
+            "description": "Always true: label the table as such.",
+            "title": "Is Estimate",
+            "type": "boolean"
+          },
+          "pool_size": {
+            "description": "Participants in the reference pool used.",
+            "title": "Pool Size",
+            "type": "integer"
+          },
+          "rating": {
+            "description": "Current displayed rating (0 if unrated).",
+            "title": "Rating",
+            "type": "integer"
+          },
+          "reference_contest_id": {
+            "title": "Reference Contest Id",
+            "type": "integer"
+          },
+          "reference_contest_name": {
+            "title": "Reference Contest Name",
+            "type": "string"
+          },
+          "reference_division": {
+            "title": "Reference Division",
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/WhatIfRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "handle",
+          "contest",
+          "rating",
+          "effective_rating",
+          "bonus",
+          "reference_contest_id",
+          "reference_contest_name",
+          "reference_division",
+          "pool_size",
+          "rows",
+          "break_even_rank",
+          "assumptions"
+        ],
+        "title": "WhatIf",
+        "type": "object"
+      },
+      "WhatIfRow": {
+        "properties": {
+          "beyond_pool": {
+            "description": "The rank exceeds the reference pool (clamped).",
+            "title": "Beyond Pool",
+            "type": "boolean"
+          },
+          "delta": {
+            "description": "Estimated change of the displayed rating.",
+            "title": "Delta",
+            "type": "integer"
+          },
+          "new_rating": {
+            "description": "Displayed rating after the contest (estimate).",
+            "title": "New Rating",
+            "type": "integer"
+          },
+          "rank": {
+            "title": "Rank",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rank",
+          "delta",
+          "new_rating",
+          "beyond_pool"
+        ],
+        "title": "WhatIfRow",
+        "type": "object"
       }
     }
   },
@@ -1548,6 +1740,28 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/contests/upcoming": {
+      "get": {
+        "description": "Contests that have not started yet, soonest first (from the stored catalog).",
+        "operationId": "upcoming_api_v1_contests_upcoming_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpcomingContests"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Upcoming",
+        "tags": [
+          "contests"
+        ]
+      }
+    },
     "/api/v1/handles/{handle}": {
       "get": {
         "description": "Stored profile and `last_synced_at`. `404 not_synced` if the handle was never synced.",
@@ -1988,6 +2202,63 @@
         "summary": "Sync Handle",
         "tags": [
           "handles"
+        ]
+      }
+    },
+    "/api/v1/handles/{handle}/whatif": {
+      "get": {
+        "description": "**Estimated** rating change at ranks 1 ... 10000 and the break-even rank, computed with\nthe Codeforces rating formula on the participant pool of the most recent rated round of\nthe same division (`reference_contest_*`, `pool_size`). Label it as an estimate.",
+        "operationId": "whatif_api_v1_handles__handle__whatif_get",
+        "parameters": [
+          {
+            "description": "Codeforces handle (case-insensitive).",
+            "in": "path",
+            "name": "handle",
+            "required": true,
+            "schema": {
+              "description": "Codeforces handle (case-insensitive).",
+              "pattern": "^[A-Za-z0-9_.-]{3,24}$",
+              "title": "Handle",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The (upcoming) contest.",
+            "in": "query",
+            "name": "contest_id",
+            "required": true,
+            "schema": {
+              "description": "The (upcoming) contest.",
+              "exclusiveMinimum": 0,
+              "title": "Contest Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatIf"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "`not_synced` / `contest_not_found` / `no_reference_contest`"
+          },
+          "422": {
+            "description": "`division_unknown`: not a Div. 1/2/3/4 round"
+          },
+          "503": {
+            "description": "`cf_busy` / `cf_unavailable` (with `Retry-After`)"
+          }
+        },
+        "summary": "Whatif",
+        "tags": [
+          "contests"
         ]
       }
     },

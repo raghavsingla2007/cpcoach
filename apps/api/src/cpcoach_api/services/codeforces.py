@@ -76,3 +76,6 @@ class CodeforcesGateway:
 
     async def user_rating(self, handle: str) -> list[RatingChange]:
         return await self._track(self.client.user_rating(handle))
+
+    async def contest_rating_changes(self, contest_id: int) -> list[RatingChange]:
+        return await self._track(self.client.contest_rating_changes(contest_id))

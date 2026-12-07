@@ -21,10 +21,11 @@ from .logging import configure_logging
 from .middleware import REQUEST_ID_HEADER, RequestContextMiddleware, UnhandledErrorMiddleware
 from .ml_runtime.model import load_model
 from .ratelimit import DEFAULT_TRUSTED, RateLimitConfig, RateLimitMiddleware, parse_networks
-from .routers import analytics, handles, health, model, recommendations
+from .routers import analytics, contests, handles, health, model, recommendations
 from .services.analytics import AnalyticsService
 from .services.catalog import refresh_catalog_in_background
 from .services.codeforces import CodeforcesGateway
+from .services.contests import ContestService
 from .services.recommender import RecommenderService
 from .services.sync import HandleSyncService, SyncPolicy
 
@@ -72,6 +73,9 @@ def _lifespan(settings: Settings) -> Callable[[FastAPI], AbstractAsyncContextMan
             else None
         )
 
+        app.state.contests = (
+            ContestService(app.state.db_sessions, cf) if app.state.db_sessions is not None else None
+        )
         app.state.analytics = (
             AnalyticsService(app.state.db_sessions) if app.state.db_sessions is not None else None
         )
@@ -115,6 +119,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     v1.include_router(analytics.router)
     v1.include_router(recommendations.router)
     v1.include_router(model.router)
+    v1.include_router(contests.router)
     app.include_router(v1)
 
     # add_middleware prepends: the last one added is the outermost. Order (outermost first):
