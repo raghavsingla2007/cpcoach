@@ -3,8 +3,11 @@ the Codeforces rate limiter is per process."""
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from datetime import timedelta
 
 import structlog
 from fastapi import APIRouter, FastAPI
@@ -17,6 +20,8 @@ from .errors import register_error_handlers
 from .logging import configure_logging
 from .middleware import REQUEST_ID_HEADER, RequestContextMiddleware, UnhandledErrorMiddleware
 from .routers import health
+from .services.catalog import refresh_catalog_in_background
+from .services.codeforces import CodeforcesGateway
 
 API_PREFIX = "/api/v1"
 
@@ -35,9 +40,29 @@ def _lifespan(settings: Settings) -> Callable[[FastAPI], AbstractAsyncContextMan
             logger.warning("DATABASE_URL is not set; database features are disabled")
             app.state.db_sessions = None
         app.state.db_engine = engine
+        # The process's only Codeforces client/limiter (1 uvicorn worker => global limiter).
+        cf = CodeforcesGateway.from_settings(settings)
+        app.state.cf = cf
+
+        catalog_task: asyncio.Task[None] | None = None
+        if app.state.db_sessions is not None and settings.catalog_sync_on_startup:
+            catalog_task = asyncio.create_task(
+                refresh_catalog_in_background(
+                    app.state.db_sessions,
+                    cf,
+                    max_age=timedelta(hours=settings.catalog_max_age_hours),
+                ),
+                name="catalog-refresh",
+            )
+        app.state.catalog_task = catalog_task
         try:
             yield
         finally:
+            if catalog_task is not None and not catalog_task.done():
+                catalog_task.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await catalog_task
+            await cf.aclose()
             if engine is not None:
                 await engine.dispose()
 

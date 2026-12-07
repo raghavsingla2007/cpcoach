@@ -41,6 +41,7 @@ async def test_health(client: httpx.AsyncClient) -> None:
         "version": __version__,
         "git_sha": "abc1234",
         "db": "not_configured",
+        "cf_last_ok_at": None,
     }
 
 

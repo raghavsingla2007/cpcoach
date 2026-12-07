@@ -10,11 +10,17 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from .db.session import SessionFactory
 from .errors import APIError
+from .services.codeforces import CodeforcesGateway
 
 
 def get_engine(request: Request) -> AsyncEngine | None:
     engine: AsyncEngine | None = getattr(request.app.state, "db_engine", None)
     return engine
+
+
+def get_cf(request: Request) -> CodeforcesGateway:
+    cf: CodeforcesGateway = request.app.state.cf
+    return cf
 
 
 def get_session_factory(request: Request) -> SessionFactory:
@@ -31,6 +37,7 @@ async def get_session(
         yield session
 
 
+CFDep = Annotated[CodeforcesGateway, Depends(get_cf)]
 EngineDep = Annotated[AsyncEngine | None, Depends(get_engine)]
 SessionFactoryDep = Annotated[SessionFactory, Depends(get_session_factory)]
 SessionDep = Annotated[AsyncSession, Depends(get_session)]

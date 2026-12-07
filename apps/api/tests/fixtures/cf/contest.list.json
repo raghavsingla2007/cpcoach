@@ -1,0 +1,85 @@
+{
+ "status": "OK",
+ "result": [
+  {
+   "id": 2293,
+   "name": "Educational Codeforces Round 197 (Rated for Div. 2)",
+   "type": "ICPC",
+   "phase": "BEFORE",
+   "frozen": false,
+   "durationSeconds": 7200,
+   "startTimeSeconds": 1797258900,
+   "relativeTimeSeconds": -693229
+  },
+  {
+   "id": 2296,
+   "name": "2026-2027 ICPC, NERC, Northern Eurasia Finals (Unrated, Online Mirror, ICPC Rules, Teams Preferred)",
+   "type": "ICPC",
+   "phase": "BEFORE",
+   "frozen": false,
+   "durationSeconds": 18000,
+   "startTimeSeconds": 1797149100,
+   "relativeTimeSeconds": -583429
+  },
+  {
+   "id": 2295,
+   "name": "Codeforces Round (Div. 3)",
+   "type": "ICPC",
+   "phase": "BEFORE",
+   "frozen": false,
+   "durationSeconds": 8100,
+   "startTimeSeconds": 1796999700,
+   "relativeTimeSeconds": -434029
+  },
+  {
+   "id": 2294,
+   "name": "Codeforces Round 1139 (Div. 2)",
+   "type": "CF",
+   "phase": "FINISHED",
+   "frozen": false,
+   "durationSeconds": 7200,
+   "startTimeSeconds": 1796481300,
+   "relativeTimeSeconds": 84371
+  },
+  {
+   "id": 2286,
+   "name": "Kotlin Heroes: Practice 15",
+   "type": "ICPC",
+   "phase": "CODING",
+   "frozen": false,
+   "durationSeconds": 604800,
+   "startTimeSeconds": 1796135400,
+   "relativeTimeSeconds": 430270
+  },
+  {
+   "id": 2292,
+   "name": "Codeforces Round 1138 (Div. 3)",
+   "type": "ICPC",
+   "phase": "FINISHED",
+   "frozen": false,
+   "durationSeconds": 8100,
+   "startTimeSeconds": 1795790100,
+   "relativeTimeSeconds": 775571
+  },
+  {
+   "id": 2279,
+   "name": "Codeforces Round 1133 (Div. 1)",
+   "type": "CF",
+   "phase": "FINISHED",
+   "frozen": false,
+   "durationSeconds": 9000,
+   "startTimeSeconds": 1794062100,
+   "relativeTimeSeconds": 2503571
+  },
+  {
+   "id": 2251,
+   "name": "ICPC 2026 Online Challenge 1 powered by Huawei",
+   "type": "IOI",
+   "phase": "FINISHED",
+   "frozen": false,
+   "durationSeconds": 1209600,
+   "startTimeSeconds": 1786705200,
+   "relativeTimeSeconds": 9860471
+  }
+ ]
+}

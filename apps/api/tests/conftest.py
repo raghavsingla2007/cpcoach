@@ -10,13 +10,16 @@ locally (``make db-up`` to run them) but **fail** in CI.
 from __future__ import annotations
 
 import asyncio
+import json
 import os
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Callable, Iterator
 from pathlib import Path
+from typing import Any
 
 import asyncpg
 import httpx
 import pytest
+import respx
 from alembic import command
 from alembic.config import Config
 from fastapi import FastAPI
@@ -29,6 +32,8 @@ from cpcoach_api.db.models import Base
 from cpcoach_api.db.session import SessionFactory, create_engine, create_session_factory
 from cpcoach_api.db.url import normalize_database_url
 from cpcoach_api.main import create_app
+from cpcoach_api.services.codeforces import CodeforcesGateway
+from cpcoach_cf_client import AsyncRateLimiter, CodeforcesClient
 
 API_DIR = Path(__file__).resolve().parents[1]
 DEFAULT_TEST_DB = "postgresql+asyncpg://cpcoach:cpcoach@localhost:5432/cpcoach_test"
@@ -41,6 +46,7 @@ def settings() -> Settings:
         _env_file=None,  # type: ignore[call-arg]
         git_sha="abc1234",
         cors_origins="http://localhost:3000,https://cpcoach.example.app",  # type: ignore[arg-type]
+        catalog_sync_on_startup=False,  # tests opt in explicitly (and mock Codeforces)
     )
 
 
@@ -56,6 +62,54 @@ async def client(app: FastAPI) -> AsyncIterator[httpx.AsyncClient]:
         transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as ac:
             yield ac
+
+
+# ----------------------------------------------------------------------------- codeforces
+CF_BASE = "https://codeforces.com/api"  # the default base URL; respx intercepts it
+FIXTURES_DIR = Path(__file__).parent / "fixtures" / "cf"
+
+
+def load_cf_fixture(name: str) -> Any:
+    """Recorded Codeforces response body (``{"status": ..., "result": ...}``)."""
+    return json.loads((FIXTURES_DIR / name).read_text("utf-8"))
+
+
+@pytest.fixture
+def cf_fixture() -> Callable[[str], Any]:
+    return load_cf_fixture
+
+
+async def _no_sleep(_: float) -> None:
+    await asyncio.sleep(0)
+
+
+def make_fast_gateway() -> CodeforcesGateway:
+    """Real client + limiter + retries, but sleeps are instant (respx mocks the HTTP layer)."""
+    limiter = AsyncRateLimiter(2.1, max_wait=30, sleep=_no_sleep)
+    return CodeforcesGateway(
+        CodeforcesClient(base_url=CF_BASE, limiter=limiter, sleep=_no_sleep, max_attempts=2)
+    )
+
+
+@pytest.fixture
+def fast_gateway_factory() -> Callable[[], CodeforcesGateway]:
+    return make_fast_gateway
+
+
+@pytest.fixture
+async def fast_cf() -> AsyncIterator[CodeforcesGateway]:
+    gateway = make_fast_gateway()
+    try:
+        yield gateway
+    finally:
+        await gateway.aclose()
+
+
+@pytest.fixture
+def cf_mock() -> Iterator[respx.MockRouter]:
+    """respx router for Codeforces; any unmocked request fails the test (never the network)."""
+    with respx.mock(base_url=CF_BASE, assert_all_called=False) as router:
+        yield router
 
 
 # ----------------------------------------------------------------------------- database

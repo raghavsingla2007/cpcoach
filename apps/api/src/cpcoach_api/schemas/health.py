@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -15,5 +16,7 @@ class HealthResponse(BaseModel):
     db: Literal["ok", "unavailable", "not_configured"] = Field(
         description="Result of a `SELECT 1` ping (5 s timeout)."
     )
-    # TODO(task 11): cf_last_ok_at, time of the API's last successful Codeforces call.
+    cf_last_ok_at: datetime | None = Field(
+        description="Time of this process's last successful Codeforces call (null: none yet)."
+    )
     # TODO(task 28): model_version, from the loaded bundle's metadata.json.

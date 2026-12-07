@@ -35,9 +35,18 @@ class Settings(BaseSettings):
     # --- database (used from roadmap task 10; never logged)
     database_url: SecretStr | None = None
 
-    # --- Codeforces client (used once the API syncs handles)
+    # --- Codeforces client: one client + limiter per process (services/codeforces.py)
     cf_api_base_url: str = "https://codeforces.com/api"
     cf_min_interval_seconds: float = Field(default=2.1, ge=2.1)
+    # A request that would wait longer than this for a limiter slot gets 503 + Retry-After.
+    cf_max_wait_seconds: float = Field(default=30.0, gt=0)
+    # Large user.status bodies are several MB (PLAN.md §4: 60 s read timeout).
+    cf_timeout_seconds: float = Field(default=60.0, gt=0)
+
+    # --- catalog (problemset.problems + contest.list), refreshed when older than this
+    catalog_max_age_hours: float = Field(default=24.0, gt=0)
+    # Check (and refresh if stale) in the background when the API starts.
+    catalog_sync_on_startup: bool = True
 
     @field_validator("log_level", mode="before")
     @classmethod
