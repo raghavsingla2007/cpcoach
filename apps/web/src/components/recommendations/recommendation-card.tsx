@@ -80,7 +80,7 @@ export function RecommendationCard({ item, now }: { item: RecommendedProblem; no
   return (
     <Card
       className={cn(
-        "flex flex-col gap-3 p-4 transition-colors sm:p-5",
+        "flex min-w-0 flex-col gap-3 p-4 transition-colors sm:p-5",
         solved && "border-ok/40 bg-ok/5",
       )}
     >

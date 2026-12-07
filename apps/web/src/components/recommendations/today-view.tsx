@@ -70,7 +70,7 @@ function describeServed(data: Recommendations): string {
 
 function ListSkeleton() {
   return (
-    <div className="grid gap-3 md:grid-cols-2" aria-busy="true" aria-label="Loading recommendations">
+    <div className="grid grid-cols-1 gap-3 md:grid-cols-2" aria-busy="true" aria-label="Loading recommendations">
       {Array.from({ length: 10 }, (_, i) => (
         <Card key={i} className="flex flex-col gap-3 p-5">
           <div className="flex gap-3">
@@ -134,7 +134,7 @@ export function TodayView() {
 
       {data ? (
         data.items.length > 0 ? (
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {data.items.map((item) => (
               <RecommendationCard key={`${item.contest_id}${item.index}`} item={item} now={now} />
             ))}
