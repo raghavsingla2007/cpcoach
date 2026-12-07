@@ -7,6 +7,17 @@ train/serve parity (PLAN.md §1, §5).
 | Module | Roadmap task | Purpose |
 |---|---|---|
 | `attempts` | 12 | Group a handle's submissions into (problem, context) attempts |
+| `problems` | 19 | Tag vocabulary, division parsing, numpy problem catalog (canonical row order) |
+| `rating_history` | 19 | Effective rating as of T (new-account bonus offsets added back) |
+| `skill` | 19 | Per-tag IRT with shrinkage + recency (MAP Newton fit, Laplace sigma) |
+| `user_state` | 21 | Everything known about a user as of T (attempts, skills, per-problem state) |
+| `popularity` | 21 | As-of-T solve counts from the crawl (frozen counts for serving) |
+| `candidates` | 21 | <= 200 candidates per (user, T): upsolves + "trending" rating window |
+| `baselines` | 21 | B1 popularity, B2 weak-tag x Gaussian heuristic |
+| `features` | 22 | Point-in-time ranking features + `FEATURE_SPEC` (`feature_spec.json`) |
+
+Only numpy is allowed as a third-party dependency (the API imports core on Render's 512 MB
+free plan; `apps/api/tests/test_runtime_footprint.py` enforces it).
 
 Times are Unix seconds (UTC). Problem identifiers are generic: the ML pipeline uses
 snapshot `problem_key` strings, the API uses `problems.id` integers.
