@@ -1,0 +1,13 @@
+[project]
+name = "cpcoach-core"
+version = "0.1.0"
+description = "Logic shared by CPCoach training (ml/) and serving (apps/api): attempts, skill, features, rating."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12,<3.13"
+# Standard library only for now; numpy arrives with the skill model (task 19).
+dependencies = []
+
+[build-system]
+requires = ["uv_build>=0.13.13,<0.14.0"]
+build-backend = "uv_build"

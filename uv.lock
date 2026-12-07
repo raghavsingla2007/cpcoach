@@ -6,6 +6,7 @@ requires-python = "==3.12.*"
 members = [
     "cpcoach-api",
     "cpcoach-cf-client",
+    "cpcoach-core",
     "cpcoach-ml",
 ]
 
@@ -193,6 +194,11 @@ requires-dist = [
     { name = "httpx", specifier = ">=0.28" },
     { name = "pydantic", specifier = ">=2.10" },
 ]
+
+[[package]]
+name = "cpcoach-core"
+version = "0.1.0"
+source = { editable = "packages/core" }
 
 [[package]]
 name = "cpcoach-ml"
