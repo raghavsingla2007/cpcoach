@@ -129,3 +129,48 @@ def dataset(
     for name, meta in m["tables"].items():
         logger.info("table", extra={"table": name, "rows": meta["rows"], "sha256": meta["sha256"]})
     logger.info("validation counts", extra=m["validation"]["counts"])
+
+
+@app.command("skill-eval")
+def skill_eval(
+    snapshot: Annotated[
+        Path | None,
+        typer.Option(file_okay=False, help="Snapshot directory (default: the LATEST one)."),
+    ] = None,
+    workers: Annotated[
+        int | None, typer.Option(min=1, help="Processes for the per-user fits.")
+    ] = None,
+    config: Annotated[
+        Path, typer.Option(exists=True, dir_okay=False, help="Config YAML.")
+    ] = DEFAULT_CONFIG_PATH,
+    log_level: Annotated[str, typer.Option(help="Logging level.")] = "INFO",
+) -> None:
+    """Tune the skill model on validation, evaluate once on test, write ml/reports/skill.md."""
+    from dataclasses import replace
+
+    from .dataset import SnapshotError, latest_snapshot
+    from .dataset.config import load_dataset_config
+    from .evaluate.config import load_skill_config, load_splits_config
+    from .evaluate.skill_report import run_skill_eval
+
+    configure_logging(log_level)
+    try:
+        skill_cfg = load_skill_config(config)
+        splits_cfg = load_splits_config(config)
+        snapshot_dir = snapshot or latest_snapshot(load_dataset_config(config).snapshots_dir)
+    except (ConfigError, SnapshotError) as exc:
+        logger.error("cannot start", extra={"error": str(exc)})
+        raise typer.Exit(2) from exc
+    if workers is not None:
+        skill_cfg = replace(skill_cfg, workers=workers)
+    result = run_skill_eval(snapshot_dir, skill_cfg, splits_cfg)
+    full = result.test_metrics["full"]
+    logger.info(
+        "skill eval done",
+        extra={
+            "report": str(result.report_path),
+            "params": str(result.params_path),
+            "test_log_loss": round(full["log_loss"], 4),
+            "test_auc": round(full["auc"], 4),
+        },
+    )

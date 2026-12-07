@@ -1,0 +1,154 @@
+{
+  "format": 1,
+  "description": "Validation-tuned globals of the per-tag skill model (cpcoach_core.skill). 'params' is what the export ships as skill.json; 'variants' are the baselines.",
+  "snapshot": "20261206T174018Z-d5e38e88",
+  "crawl_date": "2026-12-06T17:40:18+00:00",
+  "splits": {
+    "crawl_date": "2026-12-06T17:40:18+00:00",
+    "purge_days": 14,
+    "train": {
+      "start": "2022-01-01T00:00:00+00:00",
+      "end": "2026-05-26T17:40:18+00:00"
+    },
+    "validation": {
+      "start": "2026-06-09T17:40:18+00:00",
+      "end": "2026-08-09T17:40:18+00:00"
+    },
+    "test": {
+      "start": "2026-08-23T17:40:18+00:00",
+      "end": "2026-11-22T17:40:18+00:00"
+    }
+  },
+  "label_window_days": 14,
+  "anchor_step_days": 14,
+  "params": {
+    "tau": 300.0,
+    "h_days": 90.0,
+    "b_ctx": {
+      "contest": 0.75426,
+      "practice": 2.975251,
+      "virtual": 0.437544,
+      "upsolve": 2.904837
+    },
+    "tau_global": 500.0,
+    "unrated_mean": 1200.0,
+    "unrated_sd": 350.0,
+    "use_tags": true,
+    "use_global": true
+  },
+  "validation_log_loss": 0.25844,
+  "test": {
+    "log_loss": 0.260568,
+    "auc": 0.733381,
+    "brier": 0.062228,
+    "n": 85881.0,
+    "base_rate": 0.938566,
+    "mean_pred": 0.926269
+  },
+  "variants": {
+    "full": {
+      "params": {
+        "tau": 300.0,
+        "h_days": 90.0,
+        "b_ctx": {
+          "contest": 0.75426,
+          "practice": 2.975251,
+          "virtual": 0.437544,
+          "upsolve": 2.904837
+        },
+        "tau_global": 500.0,
+        "unrated_mean": 1200.0,
+        "unrated_sd": 350.0,
+        "use_tags": true,
+        "use_global": true
+      },
+      "validation_log_loss": 0.25844,
+      "test": {
+        "log_loss": 0.260568,
+        "auc": 0.733381,
+        "brier": 0.062228,
+        "n": 85881.0,
+        "base_rate": 0.938566,
+        "mean_pred": 0.926269
+      }
+    },
+    "no_recency": {
+      "params": {
+        "tau": 200.0,
+        "h_days": null,
+        "b_ctx": {
+          "contest": 1.102452,
+          "practice": 3.382241,
+          "virtual": 0.736677,
+          "upsolve": 3.187438
+        },
+        "tau_global": 300.0,
+        "unrated_mean": 1200.0,
+        "unrated_sd": 350.0,
+        "use_tags": true,
+        "use_global": true
+      },
+      "validation_log_loss": 0.269187,
+      "test": {
+        "log_loss": 0.268958,
+        "auc": 0.724858,
+        "brier": 0.065775,
+        "n": 85881.0,
+        "base_rate": 0.938566,
+        "mean_pred": 0.91653
+      }
+    },
+    "global_only": {
+      "params": {
+        "tau": 150.0,
+        "h_days": 90.0,
+        "b_ctx": {
+          "contest": 0.703177,
+          "practice": 2.979144,
+          "virtual": 0.35584,
+          "upsolve": 2.878936
+        },
+        "tau_global": 500.0,
+        "unrated_mean": 1200.0,
+        "unrated_sd": 350.0,
+        "use_tags": false,
+        "use_global": true
+      },
+      "validation_log_loss": 0.259587,
+      "test": {
+        "log_loss": 0.26339,
+        "auc": 0.730972,
+        "brier": 0.062388,
+        "n": 85881.0,
+        "base_rate": 0.938566,
+        "mean_pred": 0.927004
+      }
+    },
+    "rating_only": {
+      "params": {
+        "tau": 150.0,
+        "h_days": null,
+        "b_ctx": {
+          "contest": 1.995196,
+          "practice": 5.141686,
+          "virtual": 2.255635,
+          "upsolve": 4.849797
+        },
+        "tau_global": 200.0,
+        "unrated_mean": 1200.0,
+        "unrated_sd": 350.0,
+        "use_tags": false,
+        "use_global": false
+      },
+      "validation_log_loss": 0.277994,
+      "test": {
+        "log_loss": 0.289428,
+        "auc": 0.703017,
+        "brier": 0.065999,
+        "n": 85881.0,
+        "base_rate": 0.938566,
+        "mean_pred": 0.936159
+      }
+    }
+  }
+}

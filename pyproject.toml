@@ -58,9 +58,9 @@ disallow_untyped_decorators = true
 warn_return_any = true
 no_implicit_reexport = true
 
-# PyYAML ships no type stubs (types-PyYAML is not a dependency).
+# PyYAML and scikit-learn ship no type stubs (no stub packages are dependencies).
 [[tool.mypy.overrides]]
-module = ["yaml"]
+module = ["yaml", "sklearn.*"]
 ignore_missing_imports = true
 
 # ------------------------------------------------------------------------- pytest

@@ -43,3 +43,32 @@ crawl:
 dataset:
   snapshots_dir: data/snapshots               # <version>/{table}.parquet + manifest.json, LATEST
   dryrun_snapshots_dir: data/snapshots-dryrun
+
+# Time-based splits relative to the crawl date C from the snapshot manifest (PLAN.md §5.5).
+# Test anchors: [C - test_months - purge, C - purge]; validation: the validation_months before
+# test, ending one purge gap before it; train: train_from until one purge gap before validation.
+splits:
+  test_months: 3
+  validation_months: 2
+  purge_days: 14                  # = label window, so label windows never cross splits
+  train_from: "2022-01-01"
+
+# Per-tag skill model tuning + evaluation (PLAN.md §5.2, roadmap task 20; `make skill-eval`).
+# Next-attempt prediction: at each anchor T a user's model is fit on attempts first submitted
+# at or before T and predicts every attempt first submitted in (T, T + label_window_days].
+# Hyperparameters are chosen on validation log loss only; test is evaluated once.
+skill:
+  label_window_days: 14
+  anchor_step_days: 14            # anchors every 14 days inside the split window
+  workers: 7                      # processes for the per-user fits
+  bootstrap_resamples: 1000       # 95% CIs, resampling users
+  seed: 20261206
+  reports_dir: reports            # skill.md, skill_params.json, figures/
+  grid:                           # coordinate search: (tau x h_days), then tau_global, then b_ctx
+    tau: [25, 50, 100, 150, 200, 300]
+    h_days: [30, 90, 180, 365, 730, null]   # null = no recency weighting
+    tau_global: [50, 100, 200, 300, 500, 800]
+  rounds: 2                       # coordinate-search passes
+  fixed:
+    unrated_mean: 1200            # PLAN.md §5.2 prior for users unrated as of T
+    unrated_sd: 350

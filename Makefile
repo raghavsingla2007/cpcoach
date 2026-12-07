@@ -9,7 +9,7 @@ HAS_WEB := $(wildcard $(WEB_DIR)/package.json)
 # Python source roots that exist so far (members are added task by task).
 PY_SRC  := $(wildcard packages/*/src apps/api/src ml/src)
 
-.PHONY: help setup lint fmt typecheck test api web gen-api db-up db-down migrate crawl crawl-dry dataset dataset-dry clean
+.PHONY: help setup lint fmt typecheck test api web gen-api db-up db-down migrate crawl crawl-dry dataset dataset-dry skill-eval clean
 
 help: ## List available targets
 	@grep -hE '^[a-zA-Z0-9_-]+:.*## ' $(MAKEFILE_LIST) | \
@@ -81,6 +81,11 @@ dataset: ## Build + validate the Parquet snapshot from ml/data/raw/ (extra flags
 
 dataset-dry: ## Same, from the dry-run crawl into ml/data/snapshots-dryrun/
 	uv run cpcoach-ml dataset --dry-run $(ARGS)
+
+# Skill model (PLAN.md §5.2): tune on validation, evaluate once on test -> ml/reports/skill.md,
+# skill_params.json (tuned globals, reused by the export) and figures/.
+skill-eval: ## Tune + evaluate the per-tag skill model on the LATEST snapshot (ARGS="...")
+	uv run cpcoach-ml skill-eval $(ARGS)
 
 clean: ## Remove caches and build artifacts
 	find . -type d \( -name __pycache__ -o -name .pytest_cache -o -name .mypy_cache -o -name .ruff_cache \) \
