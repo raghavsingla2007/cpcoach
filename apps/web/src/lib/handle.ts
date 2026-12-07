@@ -22,3 +22,19 @@ export function handleError(raw: string): string | null {
 export function profileUrl(handle: string): string {
   return `https://codeforces.com/profile/${encodeURIComponent(handle)}`;
 }
+
+/** The `[handle]` route parameter, URL-decoded (left as is if it is not valid encoding). */
+export function decodeHandleParam(raw: string): string {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+}
+
+/** `<title>` of a handle page: "tourist", "tourist · today"... */
+export function handlePageTitle(rawParam: string, page?: string): string {
+  const handle = decodeHandleParam(rawParam);
+  if (!isValidHandle(handle)) return "Invalid handle";
+  return page ? `${handle} · ${page}` : handle;
+}

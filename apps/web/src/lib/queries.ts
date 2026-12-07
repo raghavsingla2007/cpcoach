@@ -24,6 +24,12 @@ export type Overview = Schemas["Overview"];
 export type RatingHistory = Schemas["RatingHistory"];
 export type TagMatrix = Schemas["TagMatrix"];
 export type Upsolve = Schemas["Upsolve"];
+export type Skills = Schemas["Skills"];
+export type TagSkill = Schemas["TagSkill"];
+export type Recommendations = Schemas["Recommendations"];
+export type RecommendedProblem = Schemas["RecommendedProblem"];
+export type Strategy = Recommendations["strategy"];
+export type ModelCard = Schemas["ModelCard"];
 
 /** A first sync of a big account plus a cold start can take a couple of minutes. */
 const SYNC_TIMEOUT_MS = 180_000;
@@ -38,6 +44,10 @@ export const queryKeys = {
     ["handle", h.toLowerCase(), "analytics", "tags", band] as const,
   upsolve: (h: string, limit: number) =>
     ["handle", h.toLowerCase(), "analytics", "upsolve", limit] as const,
+  skills: (h: string) => ["handle", h.toLowerCase(), "skills"] as const,
+  recommendations: (h: string, strategy: Strategy) =>
+    ["handle", h.toLowerCase(), "recommendations", strategy] as const,
+  model: ["model"] as const,
 };
 
 export function isNotSynced(error: unknown): boolean {
@@ -70,7 +80,12 @@ export function useHandleSync(handle: string) {
     onSuccess: async (summary) => {
       qc.setQueryData(queryKeys.profile(handle), summary.profile);
       if (summary.status === "synced") {
-        await qc.invalidateQueries({ queryKey: queryKeys.analytics(handle) });
+        // Everything derived from the history (analytics, skills, today's lists), not the
+        // profile that was just set.
+        await qc.invalidateQueries({
+          queryKey: queryKeys.handle(handle),
+          predicate: (q) => q.queryKey[2] !== "profile",
+        });
       }
     },
   });
@@ -135,4 +150,34 @@ export function useUpsolve(handle: string, limit: number, enabled: boolean) {
       { signal },
     ),
   );
+}
+
+export function useSkills(handle: string, enabled: boolean) {
+  return useAnalytics<Skills>(queryKeys.skills(handle), enabled, (signal) =>
+    apiGet("/api/v1/handles/{handle}/skills", { path: { handle } }, { signal }),
+  );
+}
+
+export function useRecommendations(handle: string, strategy: Strategy, enabled: boolean) {
+  return useQuery<Recommendations, ApiError>({
+    queryKey: queryKeys.recommendations(handle, strategy),
+    queryFn: ({ signal }) =>
+      apiGet(
+        "/api/v1/handles/{handle}/recommendations",
+        { path: { handle }, query: { strategy } },
+        { signal },
+      ),
+    enabled,
+    // No placeholder across strategies: showing the other strategy's list under this toggle
+    // would be misleading.
+  });
+}
+
+/** Bundle metadata + online hit rate. Changes only on a deploy. */
+export function useModelCard() {
+  return useQuery<ModelCard, ApiError>({
+    queryKey: queryKeys.model,
+    queryFn: ({ signal }) => apiGet("/api/v1/model", {}, { signal }),
+    staleTime: 10 * 60_000,
+  });
 }

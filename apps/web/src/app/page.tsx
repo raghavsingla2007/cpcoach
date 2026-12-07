@@ -92,10 +92,10 @@ export default function Home() {
               Your rating over Codeforces&apos; rank bands, plus the contest problems you left on
               the table that are within reach.
             </Feature>
-            <Feature icon={<Sigma />} title="Per-tag skill" status="soon">
+            <Feature icon={<Sigma />} title="Per-tag skill" status="live">
               An IRT model with shrinkage estimates your skill per tag, with honest error bars.
             </Feature>
-            <Feature icon={<ListChecks />} title="Daily problems" status="soon">
+            <Feature icon={<ListChecks />} title="Daily problems" status="live">
               Ten problems a day from a LightGBM ranker, shipped only if it beats simple
               baselines offline.
             </Feature>
