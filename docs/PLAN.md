@@ -354,7 +354,7 @@ Implementation notes:
   2. Call the Render **deploy hook** (`RENDER_DEPLOY_HOOK_URL` secret; never printed).
   3. Poll `/api/v1/health` until `git_sha` equals the pushed commit (Render sets `RENDER_GIT_COMMIT`).
 - **`nightly.yml`** runs on cron (02:00 UTC) and `workflow_dispatch`, executing `python -m cpcoach_api.jobs.nightly` with `DATABASE_URL`.
-- **Vercel**: Git integration with root `apps/web` and env `NEXT_PUBLIC_API_BASE_URL`; preview deploys per PR.
+- **Vercel**: Git integration with root `apps/web`, Node 24.x and env `NEXT_PUBLIC_API_BASE_URL`. `apps/web/vercel.json` sets the install and build commands to `npx --yes pnpm@12.26.0 …`, because Vercel's built-in pnpm cannot read the pnpm 12 lockfile. Preview deploys build per PR, but the API's strict CORS allowlist only admits the production URL, so previews cannot load data.
 
 ---
 
@@ -363,7 +363,7 @@ Implementation notes:
 ### ₹0 cost table (no card anywhere; re-verify limits at signup)
 | Item | Service | Cost |
 |---|---|---|
-| Frontend | Vercel Hobby (`cpcoach-<you>.vercel.app`) | ₹0 |
+| Frontend | Vercel Hobby (`cpcoach-sand.vercel.app`) | ₹0 |
 | API | Render free web service, Docker, Singapore (`cpcoach-api.onrender.com`; 512 MB, sleeps after 15 min idle) | ₹0 |
 | Database | Neon free tier | ₹0 |
 | CI/CD + nightly cron | GitHub Actions (public repo) | ₹0 |
