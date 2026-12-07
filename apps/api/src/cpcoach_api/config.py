@@ -76,6 +76,16 @@ class Settings(BaseSettings):
     # Check (and refresh if stale) in the background when the API starts.
     catalog_sync_on_startup: bool = True
 
+    # --- nightly job (``python -m cpcoach_api.jobs.nightly``, .github/workflows/nightly.yml)
+    # Handles viewed (GET /handles/{h}) within this many days are re-synced...
+    nightly_window_days: int = Field(default=7, ge=1)
+    # ...at most this many, most recently viewed first...
+    nightly_max_handles: int = Field(default=300, ge=0)
+    # ...within this wall-clock budget (the rest are skipped and logged).
+    nightly_time_budget_seconds: float = Field(default=2400.0, gt=0)
+    # Public API base URL whose /api/v1/health the job pings last (unset: no ping).
+    api_base_url: str | None = None
+
     # --- model bundle (PLAN.md §5.7): loaded once at startup; a bad bundle stops the API
     model_dir: Path = DEFAULT_MODEL_DIR
 

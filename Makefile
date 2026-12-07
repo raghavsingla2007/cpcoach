@@ -9,7 +9,7 @@ HAS_WEB := $(wildcard $(WEB_DIR)/package.json)
 # Python source roots that exist so far (members are added task by task).
 PY_SRC  := $(wildcard packages/*/src apps/api/src ml/src)
 
-.PHONY: help setup lint fmt typecheck test api web gen-api db-up db-down migrate crawl crawl-dry dataset dataset-dry skill-eval queries rank-baselines train eval export-model rating-eval clean
+.PHONY: help setup lint fmt typecheck test api web gen-api db-up db-down migrate crawl crawl-dry dataset dataset-dry skill-eval queries rank-baselines train eval export-model rating-eval nightly clean
 
 help: ## List available targets
 	@grep -hE '^[a-zA-Z0-9_-]+:.*## ' $(MAKEFILE_LIST) | \
@@ -66,6 +66,12 @@ db-down: ## Stop local Postgres (data is kept in the named volume)
 
 migrate: ## alembic upgrade head against DATABASE_URL (from .env or the environment)
 	uv run alembic -c apps/api/alembic.ini upgrade head
+
+# Nightly refresh (.github/workflows/nightly.yml runs the same module against Neon at 02:00 UTC):
+# catalog, re-sync of handles viewed in the last 7 days, today's lists, /health ping (if
+# API_BASE_URL is set). Uses DATABASE_URL from .env: check it points at local Postgres.
+nightly: ## Run the nightly refresh job once against DATABASE_URL
+	uv run python -m cpcoach_api.jobs.nightly
 
 # Training-data crawl (PLAN.md §4). Resumable: rerun the same command after Ctrl+C / sleep.
 # Run the full crawl under `caffeinate -i make crawl` on macOS so the machine does not sleep.

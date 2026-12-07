@@ -147,6 +147,18 @@ async def touch_viewed(session: AsyncSession, handle_id: int, at: datetime) -> N
     )
 
 
+async def recently_viewed(session: AsyncSession, since: datetime, limit: int) -> list[str]:
+    """Handles synced at least once and viewed at or after ``since``, most recent view first
+    (the nightly refresh set)."""
+    result = await session.execute(
+        select(CFHandle.handle)
+        .where(CFHandle.last_viewed_at >= since, CFHandle.last_synced_at.is_not(None))
+        .order_by(CFHandle.last_viewed_at.desc(), CFHandle.id)
+        .limit(limit)
+    )
+    return list(result.scalars())
+
+
 async def counts(session: AsyncSession, handle_id: int) -> HandleCounts:
     submissions = select(func.count()).where(Submission.handle_id == handle_id).scalar_subquery()
     attempts = select(func.count()).where(Attempt.handle_id == handle_id).scalar_subquery()
