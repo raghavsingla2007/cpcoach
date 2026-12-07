@@ -9,7 +9,7 @@ HAS_WEB := $(wildcard $(WEB_DIR)/package.json)
 # Python source roots that exist so far (members are added task by task).
 PY_SRC  := $(wildcard packages/*/src apps/api/src ml/src)
 
-.PHONY: help setup lint fmt typecheck test api db-up db-down migrate crawl crawl-dry dataset dataset-dry clean
+.PHONY: help setup lint fmt typecheck test api web gen-api db-up db-down migrate crawl crawl-dry dataset dataset-dry clean
 
 help: ## List available targets
 	@grep -hE '^[a-zA-Z0-9_-]+:.*## ' $(MAKEFILE_LIST) | \
@@ -47,6 +47,15 @@ test: ## Run all Python test suites
 
 api: ## Run the API locally: uvicorn, 1 worker, reload; host/port from settings (HOST/PORT)
 	uv run python -m cpcoach_api --reload
+
+web: ## Run the web app (Next.js dev server on :3000; API URL from apps/web/.env.local)
+	pnpm --dir $(WEB_DIR) dev
+
+# OpenAPI -> TypeScript. app.openapi() is dumped by a script (no server needed); CI fails if the
+# committed files differ from a fresh run (OpenAPI drift check in .github/workflows/ci.yml).
+gen-api: ## Dump the API's OpenAPI document and regenerate apps/web/src/lib/api types
+	uv run --package cpcoach-api python -m cpcoach_api.openapi $(WEB_DIR)/src/lib/api/openapi.json
+	pnpm --dir $(WEB_DIR) gen:types
 
 # Local Postgres 16 (docker-compose.yml). Tests use the cpcoach_test database on it.
 db-up: ## Start local Postgres (docker compose) and wait until it is healthy

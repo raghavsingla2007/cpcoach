@@ -1,0 +1,1284 @@
+{
+  "components": {
+    "schemas": {
+      "ActivityDay": {
+        "properties": {
+          "accepted": {
+            "title": "Accepted",
+            "type": "integer"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "submissions": {
+            "title": "Submissions",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "date",
+          "submissions",
+          "accepted"
+        ],
+        "title": "ActivityDay",
+        "type": "object"
+      },
+      "AttemptStats": {
+        "properties": {
+          "solve_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Solve Rate"
+          },
+          "solved": {
+            "title": "Solved",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "solved",
+          "solve_rate"
+        ],
+        "title": "AttemptStats",
+        "type": "object"
+      },
+      "ContextStats": {
+        "properties": {
+          "attempts": {
+            "title": "Attempts",
+            "type": "integer"
+          },
+          "context": {
+            "enum": [
+              "contest",
+              "practice",
+              "virtual",
+              "upsolve"
+            ],
+            "title": "Context",
+            "type": "string"
+          },
+          "solve_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Solve Rate"
+          },
+          "solved": {
+            "title": "Solved",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "context",
+          "attempts",
+          "solved",
+          "solve_rate"
+        ],
+        "title": "ContextStats",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HandleCountsOut": {
+        "properties": {
+          "attempts": {
+            "title": "Attempts",
+            "type": "integer"
+          },
+          "rating_changes": {
+            "title": "Rating Changes",
+            "type": "integer"
+          },
+          "solved_problems": {
+            "title": "Solved Problems",
+            "type": "integer"
+          },
+          "submissions": {
+            "title": "Submissions",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "submissions",
+          "attempts",
+          "solved_problems",
+          "rating_changes"
+        ],
+        "title": "HandleCountsOut",
+        "type": "object"
+      },
+      "HandleProfile": {
+        "properties": {
+          "contest_count": {
+            "title": "Contest Count",
+            "type": "integer"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/HandleCountsOut"
+          },
+          "handle": {
+            "description": "Codeforces' canonical spelling of the handle.",
+            "title": "Handle",
+            "type": "string"
+          },
+          "last_synced_at": {
+            "format": "date-time",
+            "title": "Last Synced At",
+            "type": "string"
+          },
+          "max_rating": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Rating"
+          },
+          "rank": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rank"
+          },
+          "rating": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rating"
+          },
+          "stale": {
+            "description": "True when the data is older than 1 hour: the web app then calls POST /sync.",
+            "title": "Stale",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "handle",
+          "rating",
+          "max_rating",
+          "rank",
+          "contest_count",
+          "last_synced_at",
+          "stale",
+          "counts"
+        ],
+        "title": "HandleProfile",
+        "type": "object"
+      },
+      "HealthResponse": {
+        "properties": {
+          "cf_last_ok_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Time of this process's last successful Codeforces call (null: none yet).",
+            "title": "Cf Last Ok At"
+          },
+          "db": {
+            "description": "Result of a `SELECT 1` ping (5 s timeout).",
+            "enum": [
+              "ok",
+              "unavailable",
+              "not_configured"
+            ],
+            "title": "Db",
+            "type": "string"
+          },
+          "git_sha": {
+            "title": "Git Sha",
+            "type": "string"
+          },
+          "status": {
+            "const": "ok",
+            "title": "Status",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "version",
+          "git_sha",
+          "db",
+          "cf_last_ok_at"
+        ],
+        "title": "HealthResponse",
+        "type": "object"
+      },
+      "Overview": {
+        "properties": {
+          "activity": {
+            "description": "Days with at least one submission in the window, oldest first.",
+            "items": {
+              "$ref": "#/components/schemas/ActivityDay"
+            },
+            "title": "Activity",
+            "type": "array"
+          },
+          "activity_days": {
+            "description": "Window of `activity`, in days (today included).",
+            "title": "Activity Days",
+            "type": "integer"
+          },
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "attempts": {
+            "$ref": "#/components/schemas/AttemptStats"
+          },
+          "by_context": {
+            "description": "Only contexts with attempts.",
+            "items": {
+              "$ref": "#/components/schemas/ContextStats"
+            },
+            "title": "By Context",
+            "type": "array"
+          },
+          "handle": {
+            "title": "Handle",
+            "type": "string"
+          },
+          "problems": {
+            "$ref": "#/components/schemas/ProblemStats"
+          },
+          "streak": {
+            "$ref": "#/components/schemas/Streak"
+          },
+          "submissions": {
+            "$ref": "#/components/schemas/SubmissionStats"
+          }
+        },
+        "required": [
+          "handle",
+          "as_of",
+          "submissions",
+          "problems",
+          "attempts",
+          "by_context",
+          "streak",
+          "activity_days",
+          "activity"
+        ],
+        "title": "Overview",
+        "type": "object"
+      },
+      "ProblemStats": {
+        "properties": {
+          "attempted": {
+            "description": "Distinct problems with at least one counted attempt.",
+            "title": "Attempted",
+            "type": "integer"
+          },
+          "avg_solved_rating": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Mean rating of rated solved problems.",
+            "title": "Avg Solved Rating"
+          },
+          "hardest_solved_rating": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hardest Solved Rating"
+          },
+          "solve_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "solved / attempted (null: nothing attempted).",
+            "title": "Solve Rate"
+          },
+          "solved": {
+            "description": "Distinct problems solved in any context.",
+            "title": "Solved",
+            "type": "integer"
+          },
+          "solved_last_30d": {
+            "description": "Problems first solved in the last 30 days.",
+            "title": "Solved Last 30D",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "attempted",
+          "solved",
+          "solve_rate",
+          "solved_last_30d",
+          "hardest_solved_rating",
+          "avg_solved_rating"
+        ],
+        "title": "ProblemStats",
+        "type": "object"
+      },
+      "RatingHistory": {
+        "properties": {
+          "contests": {
+            "title": "Contests",
+            "type": "integer"
+          },
+          "current": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Rating after the last rated contest.",
+            "title": "Current"
+          },
+          "handle": {
+            "title": "Handle",
+            "type": "string"
+          },
+          "max": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max"
+          },
+          "min": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Lowest rating after a contest.",
+            "title": "Min"
+          },
+          "points": {
+            "description": "Oldest first.",
+            "items": {
+              "$ref": "#/components/schemas/RatingPointOut"
+            },
+            "title": "Points",
+            "type": "array"
+          }
+        },
+        "required": [
+          "handle",
+          "current",
+          "max",
+          "min",
+          "contests",
+          "points"
+        ],
+        "title": "RatingHistory",
+        "type": "object"
+      },
+      "RatingPointOut": {
+        "properties": {
+          "contest_id": {
+            "title": "Contest Id",
+            "type": "integer"
+          },
+          "contest_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contest Name"
+          },
+          "delta": {
+            "title": "Delta",
+            "type": "integer"
+          },
+          "new_rating": {
+            "title": "New Rating",
+            "type": "integer"
+          },
+          "old_rating": {
+            "title": "Old Rating",
+            "type": "integer"
+          },
+          "rank": {
+            "title": "Rank",
+            "type": "integer"
+          },
+          "rated_at": {
+            "format": "date-time",
+            "title": "Rated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "contest_id",
+          "contest_name",
+          "rank",
+          "old_rating",
+          "new_rating",
+          "delta",
+          "rated_at"
+        ],
+        "title": "RatingPointOut",
+        "type": "object"
+      },
+      "Streak": {
+        "properties": {
+          "current": {
+            "description": "Consecutive UTC days with an accepted submission, ending today or yesterday (a streak is not broken until a whole day passes without one).",
+            "title": "Current",
+            "type": "integer"
+          },
+          "last_active_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Last UTC day with an accepted submission.",
+            "title": "Last Active On"
+          },
+          "longest": {
+            "title": "Longest",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "current",
+          "longest",
+          "last_active_on"
+        ],
+        "title": "Streak",
+        "type": "object"
+      },
+      "SubmissionStats": {
+        "properties": {
+          "accepted": {
+            "title": "Accepted",
+            "type": "integer"
+          },
+          "first_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First At"
+          },
+          "last_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last At"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "accepted",
+          "first_at",
+          "last_at"
+        ],
+        "title": "SubmissionStats",
+        "type": "object"
+      },
+      "SyncSummary": {
+        "properties": {
+          "cf_calls": {
+            "title": "Cf Calls",
+            "type": "integer"
+          },
+          "duration_ms": {
+            "title": "Duration Ms",
+            "type": "integer"
+          },
+          "first_sync": {
+            "title": "First Sync",
+            "type": "boolean"
+          },
+          "new_submissions": {
+            "title": "New Submissions",
+            "type": "integer"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/HandleProfile"
+          },
+          "status": {
+            "description": "`fresh`: synced less than 5 minutes ago, returned without calling Codeforces.",
+            "enum": [
+              "synced",
+              "fresh"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "first_sync",
+          "new_submissions",
+          "cf_calls",
+          "duration_ms",
+          "profile"
+        ],
+        "title": "SyncSummary",
+        "type": "object"
+      },
+      "TagCell": {
+        "properties": {
+          "attempts": {
+            "title": "Attempts",
+            "type": "integer"
+          },
+          "band_start": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Problem-rating band start; null = unrated.",
+            "title": "Band Start"
+          },
+          "solve_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Solve Rate"
+          },
+          "solved": {
+            "title": "Solved",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "band_start",
+          "attempts",
+          "solved",
+          "solve_rate"
+        ],
+        "title": "TagCell",
+        "type": "object"
+      },
+      "TagMatrix": {
+        "properties": {
+          "band": {
+            "description": "Band width in rating points.",
+            "title": "Band",
+            "type": "integer"
+          },
+          "bands": {
+            "description": "Column totals over all attempts (each attempt once, tagged or not), ascending, with the unrated band (null) last.",
+            "items": {
+              "$ref": "#/components/schemas/TagCell"
+            },
+            "title": "Bands",
+            "type": "array"
+          },
+          "handle": {
+            "title": "Handle",
+            "type": "string"
+          },
+          "tags": {
+            "description": "Rows sorted by attempts (desc). A problem with several tags counts in each; Codeforces' meta tags (`*special`) are excluded.",
+            "items": {
+              "$ref": "#/components/schemas/TagRow"
+            },
+            "title": "Tags",
+            "type": "array"
+          }
+        },
+        "required": [
+          "handle",
+          "band",
+          "bands",
+          "tags"
+        ],
+        "title": "TagMatrix",
+        "type": "object"
+      },
+      "TagRow": {
+        "properties": {
+          "attempts": {
+            "title": "Attempts",
+            "type": "integer"
+          },
+          "cells": {
+            "description": "Non-empty bands only, in `bands` order.",
+            "items": {
+              "$ref": "#/components/schemas/TagCell"
+            },
+            "title": "Cells",
+            "type": "array"
+          },
+          "solve_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Solve Rate"
+          },
+          "solved": {
+            "title": "Solved",
+            "type": "integer"
+          },
+          "tag": {
+            "title": "Tag",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tag",
+          "attempts",
+          "solved",
+          "solve_rate",
+          "cells"
+        ],
+        "title": "TagRow",
+        "type": "object"
+      },
+      "Upsolve": {
+        "properties": {
+          "handle": {
+            "title": "Handle",
+            "type": "string"
+          },
+          "max_problem_rating": {
+            "description": "'Within reach' ceiling: the handle's rating (1200 if unrated, floor 800) + 300. Problems tried during the contest are listed regardless.",
+            "title": "Max Problem Rating",
+            "type": "integer"
+          },
+          "problems": {
+            "description": "Tried-in-contest first, then most recent contest, then easiest.",
+            "items": {
+              "$ref": "#/components/schemas/UpsolveProblemOut"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
+          "stats": {
+            "$ref": "#/components/schemas/UpsolveStatsOut"
+          },
+          "total": {
+            "description": "Matching problems before `limit`.",
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "handle",
+          "max_problem_rating",
+          "stats",
+          "total",
+          "problems"
+        ],
+        "title": "Upsolve",
+        "type": "object"
+      },
+      "UpsolveProblemOut": {
+        "properties": {
+          "contest_id": {
+            "title": "Contest Id",
+            "type": "integer"
+          },
+          "contest_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contest Name"
+          },
+          "index": {
+            "title": "Index",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "participated_at": {
+            "format": "date-time",
+            "title": "Participated At",
+            "type": "string"
+          },
+          "rating": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rating"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
+          "tried": {
+            "description": "Attempted during the contest (live or virtual).",
+            "title": "Tried",
+            "type": "boolean"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "contest_id",
+          "index",
+          "name",
+          "rating",
+          "tags",
+          "contest_name",
+          "participated_at",
+          "tried",
+          "url"
+        ],
+        "title": "UpsolveProblemOut",
+        "type": "object"
+      },
+      "UpsolveStatsOut": {
+        "properties": {
+          "missed": {
+            "description": "Problems attempted in a contest but not solved there.",
+            "title": "Missed",
+            "type": "integer"
+          },
+          "upsolve_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upsolve Rate"
+          },
+          "upsolved": {
+            "description": "Missed problems solved later.",
+            "title": "Upsolved",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "missed",
+          "upsolved",
+          "upsolve_rate"
+        ],
+        "title": "UpsolveStatsOut",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "title": "CPCoach API",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/handles/{handle}": {
+      "get": {
+        "description": "Stored profile and `last_synced_at`. `404 not_synced` if the handle was never synced.",
+        "operationId": "get_handle_api_v1_handles__handle__get",
+        "parameters": [
+          {
+            "description": "Codeforces handle (case-insensitive).",
+            "in": "path",
+            "name": "handle",
+            "required": true,
+            "schema": {
+              "description": "Codeforces handle (case-insensitive).",
+              "pattern": "^[A-Za-z0-9_.-]{3,24}$",
+              "title": "Handle",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HandleProfile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "`not_synced` / `handle_not_found`"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "`cf_busy` / `cf_unavailable` (with `Retry-After`)"
+          }
+        },
+        "summary": "Get Handle",
+        "tags": [
+          "handles"
+        ]
+      }
+    },
+    "/api/v1/handles/{handle}/analytics/overview": {
+      "get": {
+        "description": "Solved counts, solve rates (overall and by context), streaks, and daily activity over\nthe last 365 UTC days.",
+        "operationId": "overview_api_v1_handles__handle__analytics_overview_get",
+        "parameters": [
+          {
+            "description": "Codeforces handle (case-insensitive).",
+            "in": "path",
+            "name": "handle",
+            "required": true,
+            "schema": {
+              "description": "Codeforces handle (case-insensitive).",
+              "pattern": "^[A-Za-z0-9_.-]{3,24}$",
+              "title": "Handle",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Overview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "`not_synced`: call `POST /handles/{h}/sync` first"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Overview",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
+    "/api/v1/handles/{handle}/analytics/rating-history": {
+      "get": {
+        "description": "Rating after each rated contest, oldest first.",
+        "operationId": "rating_history_api_v1_handles__handle__analytics_rating_history_get",
+        "parameters": [
+          {
+            "description": "Codeforces handle (case-insensitive).",
+            "in": "path",
+            "name": "handle",
+            "required": true,
+            "schema": {
+              "description": "Codeforces handle (case-insensitive).",
+              "pattern": "^[A-Za-z0-9_.-]{3,24}$",
+              "title": "Handle",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RatingHistory"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "`not_synced`: call `POST /handles/{h}/sync` first"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rating History",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
+    "/api/v1/handles/{handle}/analytics/tags": {
+      "get": {
+        "description": "Tag x problem-rating-band matrix of attempts, solves and solve rate.",
+        "operationId": "tags_api_v1_handles__handle__analytics_tags_get",
+        "parameters": [
+          {
+            "description": "Codeforces handle (case-insensitive).",
+            "in": "path",
+            "name": "handle",
+            "required": true,
+            "schema": {
+              "description": "Codeforces handle (case-insensitive).",
+              "pattern": "^[A-Za-z0-9_.-]{3,24}$",
+              "title": "Handle",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Rating band width (points).",
+            "in": "query",
+            "name": "band",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "description": "Rating band width (points).",
+              "maximum": 1000,
+              "minimum": 100,
+              "multipleOf": 100,
+              "title": "Band",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TagMatrix"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "`not_synced`: call `POST /handles/{h}/sync` first"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Tags",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
+    "/api/v1/handles/{handle}/analytics/upsolve": {
+      "get": {
+        "description": "Unsolved problems from the handle's contests that are within reach, plus the upsolve\nrate (contest misses solved later).",
+        "operationId": "upsolve_api_v1_handles__handle__analytics_upsolve_get",
+        "parameters": [
+          {
+            "description": "Codeforces handle (case-insensitive).",
+            "in": "path",
+            "name": "handle",
+            "required": true,
+            "schema": {
+              "description": "Codeforces handle (case-insensitive).",
+              "pattern": "^[A-Za-z0-9_.-]{3,24}$",
+              "title": "Handle",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Problems to return.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "description": "Problems to return.",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Upsolve"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "`not_synced`: call `POST /handles/{h}/sync` first"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upsolve",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
+    "/api/v1/handles/{handle}/sync": {
+      "post": {
+        "description": "Synchronous sync from Codeforces (debounced to once per 5 minutes per handle).",
+        "operationId": "sync_handle_api_v1_handles__handle__sync_post",
+        "parameters": [
+          {
+            "description": "Codeforces handle (case-insensitive).",
+            "in": "path",
+            "name": "handle",
+            "required": true,
+            "schema": {
+              "description": "Codeforces handle (case-insensitive).",
+              "pattern": "^[A-Za-z0-9_.-]{3,24}$",
+              "title": "Handle",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "`not_synced` / `handle_not_found`"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "`cf_busy` / `cf_unavailable` (with `Retry-After`)"
+          }
+        },
+        "summary": "Sync Handle",
+        "tags": [
+          "handles"
+        ]
+      }
+    },
+    "/api/v1/health": {
+      "get": {
+        "description": "Liveness, DB ping and the last successful Codeforces call. ``model_version``: task 28.",
+        "operationId": "health_api_v1_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health",
+        "tags": [
+          "health"
+        ]
+      }
+    }
+  }
+}

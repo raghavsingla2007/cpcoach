@@ -74,50 +74,54 @@ jobs:
         run: uv cache prune --ci
 
   web:
-    name: web (eslint, tsc, next build)
+    name: web (eslint, tsc, next build, openapi drift)
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # apps/web arrives in task 16. Until then this job succeeds with a notice, so it can already
-    # be a required check and needs no edit when the app lands (scripts: lint/typecheck/build).
     steps:
       - uses: actions/checkout@v4
 
-      - name: Detect apps/web
-        id: detect
-        run: |
-          if [ -f apps/web/package.json ]; then
-            echo "present=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "present=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::apps/web does not exist yet (task 16); web checks skipped"
-          fi
-
       - name: Set up Node 24
-        if: steps.detect.outputs.present == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: "24"
 
       - name: Enable pnpm (corepack, version from package.json "packageManager")
-        if: steps.detect.outputs.present == 'true'
         run: corepack enable
 
       - name: Install
-        if: steps.detect.outputs.present == 'true'
         run: pnpm --dir apps/web install --frozen-lockfile
 
       - name: Lint
-        if: steps.detect.outputs.present == 'true'
         run: pnpm --dir apps/web lint
 
       - name: Type-check
-        if: steps.detect.outputs.present == 'true'
         run: pnpm --dir apps/web typecheck
 
       - name: Build
-        if: steps.detect.outputs.present == 'true'
         run: pnpm --dir apps/web build
+        env:
+          # Inlined at build time; the real value comes from Vercel env (PLAN.md §8).
+          NEXT_PUBLIC_API_BASE_URL: https://cpcoach-api.onrender.com
 
-      # TODO(task 16/17): OpenAPI drift check. Once `make gen-api` exists (dumps app.openapi()
-      # without a server and regenerates apps/web/src/lib/api), run it here and fail on
-      # `git diff --exit-code apps/web/src/lib/api`. It needs uv as well as Node.
+      # OpenAPI drift (PLAN.md §8): regenerate the API document (app.openapi(), no server) and
+      # the TypeScript types from it; the committed files must already match.
+      - name: Set up uv (for the OpenAPI dump)
+        uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.13"
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+
+      - name: OpenAPI drift check
+        run: |
+          uv sync --frozen --package cpcoach-api
+          make gen-api
+          if ! git diff --exit-code -- apps/web/src/lib/api; then
+            echo "::error::apps/web/src/lib/api is out of date with the API. Run 'make gen-api' and commit the result."
+            exit 1
+          fi
+          untracked=$(git ls-files --others --exclude-standard -- apps/web/src/lib/api)
+          if [ -n "$untracked" ]; then
+            echo "::error::Untracked generated files: $untracked. Run 'make gen-api' and commit them."
+            exit 1
+          fi
