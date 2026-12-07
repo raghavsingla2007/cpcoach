@@ -6,6 +6,8 @@ license = "MIT"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "cpcoach-cf-client",
+    "duckdb>=2.0.1",
+    "polars>=2.2.0",
     "pyyaml>=6.0.4",
     "typer>=0.29.3",
 ]

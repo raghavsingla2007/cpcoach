@@ -73,3 +73,59 @@ def crawl(
     )
     if result.status != "complete":
         raise typer.Exit(1)
+
+
+@app.command()
+def dataset(
+    dry_run: Annotated[
+        bool,
+        typer.Option(
+            "--dry-run",
+            help="Build from ml/data/raw-dryrun/ into ml/data/snapshots-dryrun/.",
+        ),
+    ] = False,
+    raw_dir: Annotated[
+        Path | None,
+        typer.Option(file_okay=False, help="Raw crawl directory (overrides the config)."),
+    ] = None,
+    out_dir: Annotated[
+        Path | None,
+        typer.Option(file_okay=False, help="Snapshots directory (overrides the config)."),
+    ] = None,
+    allow_incomplete: Annotated[
+        bool, typer.Option(help="Build even if the crawl manifest status is not 'complete'.")
+    ] = False,
+    force: Annotated[
+        bool, typer.Option(help="Rebuild even if an identical snapshot version exists.")
+    ] = False,
+    config: Annotated[
+        Path, typer.Option(exists=True, dir_okay=False, help="Config YAML.")
+    ] = DEFAULT_CONFIG_PATH,
+    log_level: Annotated[str, typer.Option(help="Logging level.")] = "INFO",
+) -> None:
+    """Build a versioned, validated Parquet snapshot from the raw crawl."""
+    from .dataset import SnapshotError, build_snapshot
+    from .dataset.config import load_dataset_config
+
+    configure_logging(log_level)
+    try:
+        cfg = load_dataset_config(config)
+    except ConfigError as exc:
+        logger.error("invalid config", extra={"error": str(exc)})
+        raise typer.Exit(2) from exc
+    src = raw_dir or (cfg.dryrun_raw_dir if dry_run else cfg.raw_dir)
+    dst = out_dir or (cfg.dryrun_snapshots_dir if dry_run else cfg.snapshots_dir)
+    try:
+        result = build_snapshot(src, dst, allow_incomplete=allow_incomplete, force=force)
+    except SnapshotError as exc:
+        logger.error("snapshot failed", extra={"error": str(exc)})
+        raise typer.Exit(1) from exc
+
+    m = result.manifest
+    logger.info(
+        "snapshot ready" if result.created else "snapshot unchanged",
+        extra={"version": result.version, "path": str(result.path), "crawl_date": m["crawl_date"]},
+    )
+    for name, meta in m["tables"].items():
+        logger.info("table", extra={"table": name, "rows": meta["rows"], "sha256": meta["sha256"]})
+    logger.info("validation counts", extra=m["validation"]["counts"])

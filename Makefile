@@ -9,7 +9,7 @@ HAS_WEB := $(wildcard $(WEB_DIR)/package.json)
 # Python source roots that exist so far (members are added task by task).
 PY_SRC  := $(wildcard packages/*/src apps/api/src ml/src)
 
-.PHONY: help setup lint fmt typecheck test api crawl crawl-dry clean
+.PHONY: help setup lint fmt typecheck test api crawl crawl-dry dataset dataset-dry clean
 
 help: ## List available targets
 	@grep -hE '^[a-zA-Z0-9_-]+:.*## ' $(MAKEFILE_LIST) | \
@@ -55,6 +55,13 @@ crawl: ## Full training crawl into ml/data/raw/ (extra flags via ARGS="...")
 
 crawl-dry: ## Dry run: 20 users + 20 newest contests into ml/data/raw-dryrun/
 	uv run cpcoach-ml crawl --limit 20 $(ARGS)
+
+# Versioned Parquet snapshot (task 9): ml/data/snapshots/<version>/ + manifest.json + LATEST.
+dataset: ## Build + validate the Parquet snapshot from ml/data/raw/ (extra flags via ARGS="...")
+	uv run cpcoach-ml dataset $(ARGS)
+
+dataset-dry: ## Same, from the dry-run crawl into ml/data/snapshots-dryrun/
+	uv run cpcoach-ml dataset --dry-run $(ARGS)
 
 clean: ## Remove caches and build artifacts
 	find . -type d \( -name __pycache__ -o -name .pytest_cache -o -name .mypy_cache -o -name .ruff_cache \) \

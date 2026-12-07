@@ -37,3 +37,9 @@ crawl:
       - {name: "1900-2100", min: 1900, max: 2100, share: 0.15}
       - {name: "2100-2400", min: 2100, max: 2400, share: 0.13}
       - {name: "ge2400",    min: 2400, max: null, share: 0.10}
+
+# Versioned Parquet snapshot built from the raw crawl (PLAN.md §4, roadmap task 9).
+# `make dataset` reads crawl.out_dir; `make dataset-dry` reads crawl.dryrun_out_dir.
+dataset:
+  snapshots_dir: data/snapshots               # <version>/{table}.parquet + manifest.json, LATEST
+  dryrun_snapshots_dir: data/snapshots-dryrun
