@@ -1,40 +1,48 @@
 # Deploy the API to Render (PLAN.md §8). Render auto-deploy is off; this is the only deploy path.
 #
+# Triggers:
+#   * after the `ci` workflow completes successfully for a push to main (never for PRs/forks);
+#     deploys only if API-related files changed since the commit that is live on Render;
+#   * workflow_dispatch: deploy the selected ref unconditionally.
+#
 # Needs:
 #   secrets.RENDER_DEPLOY_HOOK_URL  Render service > Settings > Deploy Hook (never printed)
 #   vars.API_BASE_URL               e.g. https://cpcoach-api.onrender.com (no trailing slash)
 #
-# TODO(task 8): run only after CI passes (workflow_run on ci.yml, or a needs: on a CI job).
-# TODO(task 10): `alembic upgrade head` against Neon (DATABASE_URL secret) before the hook.
+# TODO(task 10): `alembic upgrade head` against Neon (DATABASE_URL secret) before the hook. When
+# that lands, reconsider cancel-in-progress below (never cancel mid-migration).
 name: deploy-api
 
 on:
-  push:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
     branches: [main]
-    paths:
-      - "apps/api/**"
-      - "packages/**"
-      - "pyproject.toml"
-      - "uv.lock"
-      - "ml/pyproject.toml"
-      - ".dockerignore"
-      - "render.yaml"
-      - ".github/workflows/deploy-api.yml"
   workflow_dispatch:
-
-concurrency:
-  group: deploy-api
-  cancel-in-progress: false
 
 permissions:
   contents: read
 
 jobs:
   deploy:
+    # workflow_run fires for every CI completion on a branch named main; require a successful
+    # push run from this repository (a fork PR can also have head_branch "main").
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 35
+    # Job-level (not workflow-level), so CI completions that the `if` skips can't cancel a real
+    # deploy. Only the newest deploy matters: a newer one supersedes an older pending one.
+    concurrency:
+      group: deploy-api
+      cancel-in-progress: true
     env:
       API_BASE_URL: ${{ vars.API_BASE_URL }}
+      # The commit CI tested (workflow_run) or the dispatched ref's commit.
+      DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
       - name: Check configuration
         env:
@@ -47,14 +55,50 @@ jobs:
             echo "::error::Repository variable API_BASE_URL is not set"; exit 1
           fi
 
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.DEPLOY_SHA }}
+          fetch-depth: 0 # full history, to diff against the live commit
+
+      - name: Decide whether the API changed
+        id: changes
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "Manual dispatch: deploying ${DEPLOY_SHA}"
+            echo "deploy=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          # workflow_run has no path filter, so diff against what Render is actually serving.
+          # (May take ~1 min if the free instance is asleep.)
+          live=$(curl --silent --max-time 120 "${API_BASE_URL}/api/v1/health" \
+            | jq -r '.git_sha // empty' 2>/dev/null || true)
+          if [ -z "$live" ] || ! git cat-file -e "${live}^{commit}" 2>/dev/null; then
+            echo "Live commit unknown (${live:-unreachable}); deploying"
+            echo "deploy=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if [ "$live" = "$DEPLOY_SHA" ]; then
+            echo "Already live: ${DEPLOY_SHA}"
+            echo "deploy=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          # Keep in sync with what apps/api/Dockerfile and .dockerignore put in the image.
+          api_paths='^(apps/api/|packages/|pyproject\.toml$|uv\.lock$|ml/pyproject\.toml$|\.dockerignore$|render\.yaml$|\.github/workflows/deploy-api\.yml$)'
+          changed=$(git diff --name-only "$live" "$DEPLOY_SHA" | grep -E "$api_paths" || true)
+          if [ -n "$changed" ]; then
+            echo "API-related changes since live ${live}:"; echo "$changed"
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No API-related changes since live ${live}; skipping deploy"
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Trigger Render deploy hook for this commit
+        if: steps.changes.outputs.deploy == 'true'
         env:
           DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
         run: |
           # The hook URL already has ?key=...; deploy exactly this commit with &ref=<sha>.
           # Only the HTTP status is printed: never the URL, never curl's verbose output.
           status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
-            --max-time 60 --request POST "${DEPLOY_HOOK}&ref=${GITHUB_SHA}" 2>/dev/null) || {
+            --max-time 60 --request POST "${DEPLOY_HOOK}&ref=${DEPLOY_SHA}" 2>/dev/null) || {
             echo "::error::Deploy hook request failed (network error)"; exit 1; }
           echo "Deploy hook responded with HTTP $status"
           case "$status" in
@@ -63,17 +107,18 @@ jobs:
           esac
 
       - name: Wait for /api/v1/health to report this commit
+        if: steps.changes.outputs.deploy == 'true'
         run: |
           # Free instances build slowly and cold-start in ~1 min: poll for up to 25 minutes.
           deadline=$(( $(date +%s) + 25 * 60 ))
           while [ "$(date +%s)" -lt "$deadline" ]; do
             body=$(curl --silent --max-time 90 "${API_BASE_URL}/api/v1/health" || true)
             sha=$(printf '%s' "$body" | jq -r '.git_sha // empty' 2>/dev/null || true)
-            if [ "$sha" = "$GITHUB_SHA" ]; then
+            if [ "$sha" = "$DEPLOY_SHA" ]; then
               echo "Deployed: $body"; exit 0
             fi
-            echo "Live git_sha=${sha:-unreachable}; waiting for ${GITHUB_SHA}"
+            echo "Live git_sha=${sha:-unreachable}; waiting for ${DEPLOY_SHA}"
             sleep 20
           done
-          echo "::error::Timed out waiting for git_sha ${GITHUB_SHA} on ${API_BASE_URL}"
+          echo "::error::Timed out waiting for git_sha ${DEPLOY_SHA} on ${API_BASE_URL}"
           exit 1

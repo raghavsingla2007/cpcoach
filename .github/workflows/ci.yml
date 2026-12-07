@@ -1,0 +1,107 @@
+# CI (PLAN.md §8): lint, type-check and test on every PR and every push to main.
+# deploy-api.yml runs only after this workflow succeeds on a push to main.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# A newer push to the same PR/branch cancels the older run. Cancelling a superseded main run is
+# safe: the deploy compares against the commit that is actually live, so the newer run's deploy
+# includes the skipped commit's changes.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  UV_PYTHON: "3.12"
+  UV_FROZEN: "1" # never re-resolve: uv.lock is the source of truth
+
+jobs:
+  python:
+    name: python (ruff, mypy, pytest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # TODO(task 10): add a `postgres:16` service + DATABASE_URL for the DB/integration tests.
+    # Left out for now: no test talks to Postgres yet, so it would only slow every run down.
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up uv (with cache keyed on uv.lock)
+        uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.13" # same uv as apps/api/Dockerfile
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+
+      - name: Install workspace (all packages, dev group)
+        run: uv sync --frozen --all-packages
+
+      - name: ruff check
+        run: uv run ruff check --output-format=github .
+
+      - name: ruff format --check
+        run: uv run ruff format --check .
+
+      - name: mypy
+        # Same source roots as `make typecheck` (only the ones that exist).
+        run: uv run mypy $(ls -d packages/*/src apps/api/src ml/src 2>/dev/null)
+
+      - name: pytest
+        run: uv run pytest
+
+      - name: Minimize uv cache
+        run: uv cache prune --ci
+
+  web:
+    name: web (eslint, tsc, next build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # apps/web arrives in task 16. Until then this job succeeds with a notice, so it can already
+    # be a required check and needs no edit when the app lands (scripts: lint/typecheck/build).
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Detect apps/web
+        id: detect
+        run: |
+          if [ -f apps/web/package.json ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::apps/web does not exist yet (task 16); web checks skipped"
+          fi
+
+      - name: Set up Node 24
+        if: steps.detect.outputs.present == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Enable pnpm (corepack, version from package.json "packageManager")
+        if: steps.detect.outputs.present == 'true'
+        run: corepack enable
+
+      - name: Install
+        if: steps.detect.outputs.present == 'true'
+        run: pnpm --dir apps/web install --frozen-lockfile
+
+      - name: Lint
+        if: steps.detect.outputs.present == 'true'
+        run: pnpm --dir apps/web lint
+
+      - name: Type-check
+        if: steps.detect.outputs.present == 'true'
+        run: pnpm --dir apps/web typecheck
+
+      - name: Build
+        if: steps.detect.outputs.present == 'true'
+        run: pnpm --dir apps/web build
+
+      # TODO(task 16/17): OpenAPI drift check. Once `make gen-api` exists (dumps app.openapi()
+      # without a server and regenerates apps/web/src/lib/api), run it here and fail on
+      # `git diff --exit-code apps/web/src/lib/api`. It needs uv as well as Node.
