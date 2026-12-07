@@ -263,6 +263,7 @@ Contest problems are *assigned*. Practice, virtual and upsolve problems are *cho
 - The bundle in `apps/api/models/` always contains `skill.json` (τ, h, b_ctx), `feature_spec.json`, `problem_stats.npz` and `metadata.json` (crawl date, snapshot hash, git SHA, metrics, split dates, `gate_passed`, gate metrics). It contains `ranker.txt` only if the gate passed (§5.5).
 - It is loaded once at startup, and its sha256 is logged.
 - **512 MB runtime (Render free):** the bundle must load with **numpy + lightgbm only** (JSON/NPZ, never parquet), and the API process must **not import pandas, polars, pyarrow or duckdb**. Those stay in `ml/`.
+- **Docker (task 28):** LightGBM's Linux wheel needs the OpenMP runtime, so the API image must `apt-get install -y --no-install-recommends libgomp1` (slim images lack it; on macOS dev machines it is `brew install libomp`).
 - A list is computed on first request per (handle, day): load the handle's attempts and ratings from Neon, run `core.candidates`, `core.features`, predict, take the top 10, and attach reasons via `core.reasons`.
 - Example reason: "Weak tag **dp** (θ 1420 ± 90) · est. solve chance 46% · upsolve from Round #…".
 - Targets: under 1.5 s compute, under 300 ms when cached.

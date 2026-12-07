@@ -8,6 +8,7 @@ dependencies = [
     "cpcoach-cf-client",
     "cpcoach-core",
     "duckdb>=2.0.1",
+    "lightgbm>=4.7.0",
     "matplotlib>=3.11.2",
     "polars>=2.2.0",
     "pyyaml>=6.0.4",
