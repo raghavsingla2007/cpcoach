@@ -9,7 +9,6 @@ opened, so no DB connection is held while waiting on the rate limiter.
 from __future__ import annotations
 
 import asyncio
-import re
 import time
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -18,6 +17,9 @@ from typing import Protocol
 import structlog
 
 from cpcoach_cf_client import Contest, ProblemsetProblems
+
+# Division is also a ranking feature, so the parser lives in core (shared with ML).
+from cpcoach_core.problems import parse_division
 
 from ..db.session import SessionFactory
 from ..repositories import catalog as repo
@@ -45,22 +47,6 @@ class CatalogSyncResult:
     @property
     def refreshed(self) -> bool:
         return self.contests is not None or self.problems is not None
-
-
-# TODO(task 22): division is also a ranking feature (PLAN.md §5.4); move this parser to
-# packages/core then (shared by ML and API) instead of duplicating it.
-_DIV = re.compile(r"div\.?\s*([1-4])\b")
-
-
-def parse_division(name: str) -> str | None:
-    """``div1``/``div2``/``div3``/``div4``, ``div1+2`` (combined and Global rounds), else None."""
-    lowered = name.lower()
-    divs = set(_DIV.findall(lowered))
-    if "global round" in lowered or divs == {"1", "2"}:
-        return "div1+2"
-    if len(divs) == 1:
-        return f"div{divs.pop()}"
-    return None
 
 
 def _ts(seconds: int | None) -> datetime | None:

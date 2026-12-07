@@ -19,13 +19,13 @@ from cpcoach_api.db.session import SessionFactory
 from cpcoach_api.main import create_app
 from cpcoach_api.services import codeforces as cf_module
 from cpcoach_api.services.catalog import (
-    parse_division,
     problem_rows,
     refresh_catalog,
     refresh_catalog_in_background,
 )
 from cpcoach_api.services.codeforces import CodeforcesGateway
 from cpcoach_cf_client import ProblemsetProblems
+from cpcoach_core.problems import parse_division
 
 Fixture = Callable[[str], Any]
 
