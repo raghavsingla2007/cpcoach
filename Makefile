@@ -9,7 +9,7 @@ HAS_WEB := $(wildcard $(WEB_DIR)/package.json)
 # Python source roots that exist so far (members are added task by task).
 PY_SRC  := $(wildcard packages/*/src apps/api/src ml/src)
 
-.PHONY: help setup lint fmt typecheck test api web gen-api db-up db-down migrate crawl crawl-dry dataset dataset-dry skill-eval queries rank-baselines train eval export-model clean
+.PHONY: help setup lint fmt typecheck test api web gen-api db-up db-down migrate crawl crawl-dry dataset dataset-dry skill-eval queries rank-baselines train eval export-model rating-eval clean
 
 help: ## List available targets
 	@grep -hE '^[a-zA-Z0-9_-]+:.*## ' $(MAKEFILE_LIST) | \
@@ -108,6 +108,10 @@ eval: ## Single test evaluation of the pre-declared set -> ml/reports/eval.md (A
 # 95% CI lower bound of LTR - B2 NDCG@10 on test is > 0; never bypass or loosen this gate.
 export-model: ## Export the gated model bundle to apps/api/models/ (ARGS="...")
 	uv run cpcoach-ml export-model $(ARGS)
+
+# Codeforces rating formula (PLAN.md §5.8) vs crawled rating changes -> ml/reports/rating_formula.md.
+rating-eval: ## Validate core.rating on the 50 most recent rated contests (ARGS="...")
+	uv run cpcoach-ml rating-eval $(ARGS)
 
 clean: ## Remove caches and build artifacts
 	find . -type d \( -name __pycache__ -o -name .pytest_cache -o -name .mypy_cache -o -name .ruff_cache \) \

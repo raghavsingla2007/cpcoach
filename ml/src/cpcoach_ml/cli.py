@@ -387,3 +387,72 @@ def export_model(
             "GATE FAILED: no ranker.txt exported; the API serves B2 (PLAN.md §5.5). "
             "Say so on the model card."
         )
+
+
+@app.command("rating-eval")
+def rating_eval(
+    snapshot: Annotated[
+        Path | None,
+        typer.Option(file_okay=False, help="Snapshot directory (default: the LATEST one)."),
+    ] = None,
+    contests: Annotated[int, typer.Option(min=1, help="Most recent rated contests.")] = 50,
+    config: Annotated[
+        Path, typer.Option(exists=True, dir_okay=False, help="Config YAML.")
+    ] = DEFAULT_CONFIG_PATH,
+    log_level: Annotated[str, typer.Option(help="Logging level.")] = "INFO",
+) -> None:
+    """Validate core.rating against crawled rating changes -> ml/reports/rating_formula.md."""
+    from .dataset import SnapshotError, latest_snapshot
+    from .dataset.config import load_dataset_config
+    from .evaluate.config import load_skill_config
+    from .evaluate.rating_formula import run_rating_eval
+
+    configure_logging(log_level)
+    try:
+        snapshot_dir = snapshot or latest_snapshot(load_dataset_config(config).snapshots_dir)
+        reports_dir = load_skill_config(config).reports_dir
+    except (ConfigError, SnapshotError) as exc:
+        logger.error("cannot start", extra={"error": str(exc)})
+        raise typer.Exit(2) from exc
+    r = run_rating_eval(snapshot_dir, reports_dir, contests)
+    est = r["overall"]["first_timers_out"]["established"]
+    logger.info(
+        "rating formula validated",
+        extra={
+            "contests": r["n_contests"],
+            "established_mae": round(est["mae"], 3),
+            "established_exact": round(est["exact"], 4),
+            "seconds": r["seconds"],
+        },
+    )
+
+
+@app.command("record-rating-fixture")
+def record_rating_fixture(
+    contest_id: Annotated[int, typer.Option(help="Contest to record.")],
+    out_dir: Annotated[Path, typer.Option(file_okay=False, help="Fixture directory.")] = Path(
+        "packages/core/tests/fixtures/cf"
+    ),
+    snapshot: Annotated[
+        Path | None,
+        typer.Option(file_okay=False, help="Snapshot directory (default: the LATEST one)."),
+    ] = None,
+    config: Annotated[
+        Path, typer.Option(exists=True, dir_okay=False, help="Config YAML.")
+    ] = DEFAULT_CONFIG_PATH,
+    log_level: Annotated[str, typer.Option(help="Logging level.")] = "INFO",
+) -> None:
+    """Record one contest.ratingChanges response (1 Codeforces call) as a test fixture."""
+    from .dataset import SnapshotError, latest_snapshot
+    from .dataset.config import load_dataset_config
+    from .evaluate.rating_formula import fetch_rating_changes, write_fixture
+
+    configure_logging(log_level)
+    try:
+        snapshot_dir = snapshot or latest_snapshot(load_dataset_config(config).snapshots_dir)
+    except (ConfigError, SnapshotError) as exc:
+        logger.error("cannot start", extra={"error": str(exc)})
+        raise typer.Exit(2) from exc
+    result = asyncio.run(fetch_rating_changes(contest_id))
+    for path in write_fixture(result, contest_id, snapshot_dir, out_dir):
+        logger.info("fixture written", extra={"path": str(path), "bytes": path.stat().st_size})
