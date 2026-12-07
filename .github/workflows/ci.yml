@@ -26,8 +26,24 @@ jobs:
     name: python (ruff, mypy, pytest)
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # TODO(task 10): add a `postgres:16` service + DATABASE_URL for the DB/integration tests.
-    # Left out for now: no test talks to Postgres yet, so it would only slow every run down.
+    # Postgres 16 for the API's DB tests (schema, sync). The tests create/migrate cpcoach_test
+    # themselves; with CI set they fail (not skip) if the database is unreachable.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: cpcoach
+          POSTGRES_PASSWORD: cpcoach # throwaway service container, not a secret
+          POSTGRES_DB: cpcoach_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U cpcoach -d cpcoach_test"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+    env:
+      TEST_DATABASE_URL: postgresql+asyncpg://cpcoach:cpcoach@localhost:5432/cpcoach_test
     steps:
       - uses: actions/checkout@v4
 

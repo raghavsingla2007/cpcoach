@@ -5,9 +5,12 @@ description = "CPCoach REST API (FastAPI): sync, analytics, skills, recommendati
 license = "MIT"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "alembic>=1.20.1",
+    "asyncpg>=0.32.0",
     "cpcoach-cf-client",
     "fastapi>=0.165.2",
     "pydantic-settings>=2.16.4",
+    "sqlalchemy[asyncio]>=2.1.10",
     "structlog>=26.1.0",
     "uvicorn[standard]>=0.55.0",
 ]

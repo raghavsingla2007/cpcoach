@@ -9,7 +9,7 @@ HAS_WEB := $(wildcard $(WEB_DIR)/package.json)
 # Python source roots that exist so far (members are added task by task).
 PY_SRC  := $(wildcard packages/*/src apps/api/src ml/src)
 
-.PHONY: help setup lint fmt typecheck test api crawl crawl-dry dataset dataset-dry clean
+.PHONY: help setup lint fmt typecheck test api db-up db-down migrate crawl crawl-dry dataset dataset-dry clean
 
 help: ## List available targets
 	@grep -hE '^[a-zA-Z0-9_-]+:.*## ' $(MAKEFILE_LIST) | \
@@ -47,6 +47,16 @@ test: ## Run all Python test suites
 
 api: ## Run the API locally: uvicorn, 1 worker, reload; host/port from settings (HOST/PORT)
 	uv run python -m cpcoach_api --reload
+
+# Local Postgres 16 (docker-compose.yml). Tests use the cpcoach_test database on it.
+db-up: ## Start local Postgres (docker compose) and wait until it is healthy
+	docker compose up -d --wait postgres
+
+db-down: ## Stop local Postgres (data is kept in the named volume)
+	docker compose stop postgres
+
+migrate: ## alembic upgrade head against DATABASE_URL (from .env or the environment)
+	uv run alembic -c apps/api/alembic.ini upgrade head
 
 # Training-data crawl (PLAN.md §4). Resumable: rerun the same command after Ctrl+C / sleep.
 # Run the full crawl under `caffeinate -i make crawl` on macOS so the machine does not sleep.

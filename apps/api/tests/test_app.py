@@ -36,7 +36,12 @@ def extra_routes(app: FastAPI) -> FastAPI:
 async def test_health(client: httpx.AsyncClient) -> None:
     r = await client.get("/api/v1/health")
     assert r.status_code == 200
-    assert r.json() == {"status": "ok", "version": __version__, "git_sha": "abc1234"}
+    assert r.json() == {
+        "status": "ok",
+        "version": __version__,
+        "git_sha": "abc1234",
+        "db": "not_configured",
+    }
 
 
 def test_git_sha_defaults_to_dev() -> None:

@@ -20,4 +20,7 @@ services:
       # Strict allowlist, comma-separated. The Vercel production URL is added in task 34.
       - key: CORS_ORIGINS
         value: http://localhost:3000
-      # DATABASE_URL (Neon, sync: false) is added in task 10.
+      # Neon direct endpoint. sync: false = set by hand in the Render dashboard, never in git.
+      # Migrations are NOT run by the service: deploy-api.yml runs them before the deploy hook.
+      - key: DATABASE_URL
+        sync: false

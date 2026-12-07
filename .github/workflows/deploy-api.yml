@@ -7,10 +7,12 @@
 #
 # Needs:
 #   secrets.RENDER_DEPLOY_HOOK_URL  Render service > Settings > Deploy Hook (never printed)
+#   secrets.DATABASE_URL            Neon direct endpoint (never printed); used for migrations
 #   vars.API_BASE_URL               e.g. https://cpcoach-api.onrender.com (no trailing slash)
 #
-# TODO(task 10): `alembic upgrade head` against Neon (DATABASE_URL secret) before the hook. When
-# that lands, reconsider cancel-in-progress below (never cancel mid-migration).
+# Order: `alembic upgrade head` against Neon, *then* the deploy hook. The old release keeps
+# serving on the new schema until Render swaps the image, so migrations must be backward
+# compatible with the running code (add columns/tables first; drop only in a later release).
 name: deploy-api
 
 on:
@@ -35,10 +37,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 35
     # Job-level (not workflow-level), so CI completions that the `if` skips can't cancel a real
-    # deploy. Only the newest deploy matters: a newer one supersedes an older pending one.
+    # deploy. cancel-in-progress is false: a running deploy may be mid-migration and must never
+    # be cancelled. A newer deploy waits; if several queue up, GitHub keeps only the newest
+    # pending one (an older *pending* run is cancelled before it starts, which is safe).
     concurrency:
       group: deploy-api
-      cancel-in-progress: true
+      cancel-in-progress: false
     env:
       API_BASE_URL: ${{ vars.API_BASE_URL }}
       # The commit CI tested (workflow_run) or the dispatched ref's commit.
@@ -47,9 +51,13 @@ jobs:
       - name: Check configuration
         env:
           DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
           if [ -z "$DEPLOY_HOOK" ]; then
             echo "::error::Secret RENDER_DEPLOY_HOOK_URL is not set"; exit 1
+          fi
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::Secret DATABASE_URL is not set"; exit 1
           fi
           if [ -z "$API_BASE_URL" ]; then
             echo "::error::Repository variable API_BASE_URL is not set"; exit 1
@@ -89,6 +97,32 @@ jobs:
             echo "No API-related changes since live ${live}; skipping deploy"
             echo "deploy=false" >> "$GITHUB_OUTPUT"
           fi
+
+      - name: Set up uv
+        if: steps.changes.outputs.deploy == 'true'
+        uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.13" # same uv as apps/api/Dockerfile and ci.yml
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+
+      - name: Install the API package (for Alembic)
+        if: steps.changes.outputs.deploy == 'true'
+        env:
+          UV_PYTHON: "3.12"
+        run: uv sync --frozen --no-dev --package cpcoach-api
+
+      - name: Migrate Neon (alembic upgrade head)
+        if: steps.changes.outputs.deploy == 'true'
+        timeout-minutes: 10
+        env:
+          # Read by migrations/env.py and normalised for asyncpg (sslmode etc.). env.py never
+          # prints it; Alembic logs only revision ids.
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          uv run --no-sync alembic -c apps/api/alembic.ini current
+          uv run --no-sync alembic -c apps/api/alembic.ini upgrade head
+          uv run --no-sync alembic -c apps/api/alembic.ini current
 
       - name: Trigger Render deploy hook for this commit
         if: steps.changes.outputs.deploy == 'true'
