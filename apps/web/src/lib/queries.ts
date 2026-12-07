@@ -30,6 +30,9 @@ export type Recommendations = Schemas["Recommendations"];
 export type RecommendedProblem = Schemas["RecommendedProblem"];
 export type Strategy = Recommendations["strategy"];
 export type ModelCard = Schemas["ModelCard"];
+export type ContestOut = Schemas["ContestOut"];
+export type UpcomingContests = Schemas["UpcomingContests"];
+export type WhatIf = Schemas["WhatIf"];
 
 /** A first sync of a big account plus a cold start can take a couple of minutes. */
 const SYNC_TIMEOUT_MS = 180_000;
@@ -47,7 +50,10 @@ export const queryKeys = {
   skills: (h: string) => ["handle", h.toLowerCase(), "skills"] as const,
   recommendations: (h: string, strategy: Strategy) =>
     ["handle", h.toLowerCase(), "recommendations", strategy] as const,
+  whatIf: (h: string, contestId: number) =>
+    ["handle", h.toLowerCase(), "whatif", contestId] as const,
   model: ["model"] as const,
+  upcoming: ["contests", "upcoming"] as const,
 };
 
 export function isNotSynced(error: unknown): boolean {
@@ -178,6 +184,29 @@ export function useModelCard() {
   return useQuery<ModelCard, ApiError>({
     queryKey: queryKeys.model,
     queryFn: ({ signal }) => apiGet("/api/v1/model", {}, { signal }),
+    staleTime: 10 * 60_000,
+  });
+}
+
+export function useUpcomingContests() {
+  return useQuery<UpcomingContests, ApiError>({
+    queryKey: queryKeys.upcoming,
+    queryFn: ({ signal }) => apiGet("/api/v1/contests/upcoming", {}, { signal }),
+    staleTime: 10 * 60_000,
+  });
+}
+
+/** Rank -> Δ estimate for one upcoming contest (null: nothing selected yet). */
+export function useWhatIf(handle: string, contestId: number | null) {
+  return useQuery<WhatIf, ApiError>({
+    queryKey: queryKeys.whatIf(handle, contestId ?? 0),
+    queryFn: ({ signal }) =>
+      apiGet(
+        "/api/v1/handles/{handle}/whatif",
+        { path: { handle }, query: { contest_id: contestId ?? 0 } },
+        { signal },
+      ),
+    enabled: contestId !== null,
     staleTime: 10 * 60_000,
   });
 }
