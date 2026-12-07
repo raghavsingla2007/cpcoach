@@ -10,6 +10,7 @@ from cpcoach_core.baselines import (
     B2_SIGMA,
     b1_popularity,
     b2_heuristic,
+    b3_recency,
     tag_deficits,
     weak_tag_weight,
 )
@@ -204,6 +205,19 @@ def test_candidates_are_deterministic() -> None:
 def test_b1_is_as_of_popularity() -> None:
     counts = np.array([5, 0, 9], dtype=np.int64)
     assert b1_popularity(counts, np.array([2, 0])).tolist() == [9.0, 5.0]
+
+
+def test_b3_is_solves_over_contest_age() -> None:
+    cat = ProblemCatalog.build(
+        [
+            ProblemRecord("1A", 1, "A", 1200, [], "Round 1", T - 10 * DAY),
+            ProblemRecord("2A", 2, "A", 1200, [], "Round 2", T - 100 * DAY),
+            ProblemRecord("3A", 3, "A", 1200, [], "Round 3", T - 3600),  # < 1 day: age 1
+        ]
+    )
+    counts = np.array([4, 99, 0], dtype=np.int64)
+    got = b3_recency(cat, counts, np.array([0, 1, 2]), T)
+    assert got.tolist() == pytest.approx([5 / 10, 100 / 100, 1.0])
 
 
 def test_b2_prefers_rating_near_target_and_weak_tags() -> None:

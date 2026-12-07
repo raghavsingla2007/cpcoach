@@ -9,7 +9,7 @@ HAS_WEB := $(wildcard $(WEB_DIR)/package.json)
 # Python source roots that exist so far (members are added task by task).
 PY_SRC  := $(wildcard packages/*/src apps/api/src ml/src)
 
-.PHONY: help setup lint fmt typecheck test api web gen-api db-up db-down migrate crawl crawl-dry dataset dataset-dry skill-eval clean
+.PHONY: help setup lint fmt typecheck test api web gen-api db-up db-down migrate crawl crawl-dry dataset dataset-dry skill-eval queries rank-baselines train eval export-model clean
 
 help: ## List available targets
 	@grep -hE '^[a-zA-Z0-9_-]+:.*## ' $(MAKEFILE_LIST) | \
@@ -86,6 +86,28 @@ dataset-dry: ## Same, from the dry-run crawl into ml/data/snapshots-dryrun/
 # skill_params.json (tuned globals, reused by the export) and figures/.
 skill-eval: ## Tune + evaluate the per-tag skill model on the LATEST snapshot (ARGS="...")
 	uv run cpcoach-ml skill-eval $(ARGS)
+
+# Ranking queries (PLAN.md §5.3): (user, anchor) queries per split with graded labels, candidates,
+# features and baseline scores -> ml/data/ranking/<snapshot>/ (gitignored).
+queries: ## Build the time-split ranking queries with graded labels (ARGS="...")
+	uv run cpcoach-ml queries $(ARGS)
+
+rank-baselines: ## Evaluate B1/B2 on validation queries with bootstrap CIs (never test)
+	uv run cpcoach-ml rank-baselines $(ARGS)
+
+# LightGBM lambdarank (PLAN.md §5.5): `train` tunes on validation only and saves the ranker +
+# ablation to ml/data/models/<snapshot>/; `eval` evaluates the pre-declared set on test ONCE
+# (refuses a second run for the same ranker) and writes ml/reports/eval.md + eval_results.json.
+train: ## Tune + train the LightGBM ranker on validation (never reads test) (ARGS="...")
+	uv run cpcoach-ml train $(ARGS)
+
+eval: ## Single test evaluation of the pre-declared set -> ml/reports/eval.md (ARGS="...")
+	uv run cpcoach-ml eval $(ARGS)
+
+# Gated bundle (PLAN.md §5.5, §5.7) -> apps/api/models/ (committed). ranker.txt only if the paired
+# 95% CI lower bound of LTR - B2 NDCG@10 on test is > 0; never bypass or loosen this gate.
+export-model: ## Export the gated model bundle to apps/api/models/ (ARGS="...")
+	uv run cpcoach-ml export-model $(ARGS)
 
 clean: ## Remove caches and build artifacts
 	find . -type d \( -name __pycache__ -o -name .pytest_cache -o -name .mypy_cache -o -name .ruff_cache \) \

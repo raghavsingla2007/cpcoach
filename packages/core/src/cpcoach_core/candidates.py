@@ -30,7 +30,7 @@ from typing import Literal
 import numpy as np
 import numpy.typing as npt
 
-from .baselines import b2_heuristic
+from .baselines import b2_heuristic, b3_recency
 from .problems import ProblemCatalog
 from .user_state import UserState
 
@@ -115,12 +115,10 @@ def _prefilter[P: Hashable](
     k: int,
     how: Prefilter,
 ) -> npt.NDArray[np.int64]:
-    pop = popularity[pool].astype(np.float64)
-    if how == "trending":
-        age_days = (state.as_of - catalog.contest_start[pool]) / DAY  # start <= T (eligible)
-        return _top((1.0 + pop) / np.maximum(age_days, 1.0), pool, k)
+    if how == "trending":  # = B3 (contest start <= T for eligible rows)
+        return _top(b3_recency(catalog, popularity, pool, state.as_of), pool, k)
     if how == "popularity":
-        return _top(pop, pool, k)
+        return _top(popularity[pool].astype(np.float64), pool, k)
     if how == "heuristic":
         return _top(b2_heuristic(state, catalog, pool), pool, k)
     raise ValueError(f"unknown prefilter {how!r}")

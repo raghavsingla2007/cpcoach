@@ -72,3 +72,34 @@ skill:
   fixed:
     unrated_mean: 1200            # PLAN.md §5.2 prior for users unrated as of T
     unrated_sd: 350
+
+# Ranking queries, LightGBM lambdarank and its evaluation (PLAN.md §5.3, §5.5; tasks 24-27).
+# A query is (user u, anchor T): one random T per user per calendar month inside a split's
+# anchor window; eligible if u has >= min_prior_submissions submissions by T and at least one
+# graded positive (a practice/virtual/upsolve first solve of a rated problem) in
+# (T, T + label_window_days]. Training queries are capped (fixed seed); validation and test
+# keep every eligible query. Tuning uses validation only; test is evaluated once (`make eval`).
+ranking:
+  label_window_days: 14
+  min_prior_submissions: 30
+  max_train_queries: 20000
+  seed: 20261206
+  workers: 7
+  skill_params: reports/skill_params.json   # validation-tuned skill globals (task 20)
+  data_dir: data/ranking                    # <snapshot>/{train,validation,test}.npz (gitignored)
+  models_dir: data/models                   # <snapshot>/ranker*.txt, train_summary.json
+  reports_dir: reports                      # eval.md, eval_results.json, figures/
+  k: 10                                     # NDCG@k / Recall@k
+  bootstrap_resamples: 1000                 # 95% CIs over users (paired for differences)
+  lightgbm:                                 # task 26; grid tuned on validation NDCG@10 only
+    fixed:
+      num_threads: 8
+      feature_fraction: 0.8
+      bagging_fraction: 0.8
+      bagging_freq: 1
+    grid:
+      num_leaves: [31, 127]
+      learning_rate: [0.05, 0.1]
+      min_data_in_leaf: [50, 300]
+    num_boost_round: 2000
+    early_stopping_rounds: 100

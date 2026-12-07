@@ -3,6 +3,10 @@
 * **B1 popularity**: as-of-T solve count among the sampled users (``core.popularity``).
 * **B2 heuristic**: weak-tag weight x Gaussian(d_p - (R_u + 100), sigma = 150). B2 is also the
   production cold-start / gate-failed fallback.
+* **B3 contest recency**: ``(1 + as-of-T solves) / max(1, days since the contest started)``,
+  the same score as the ``trending`` candidate prefilter (``core.candidates``). Added as an
+  evaluation baseline after validation showed that practice concentrates on recent rounds,
+  which B1 and B2 ignore; it is not a serving strategy.
 
 The **weak-tag weight** of a problem is ``1 + max(0, max_t deficit_t) / 100`` with
 ``deficit_t = theta_global - theta_t`` over the problem's tags: a tag 200 points below the
@@ -23,6 +27,7 @@ from .user_state import UserState
 
 B2_TARGET_OFFSET = 100.0  # aim slightly above R_u
 B2_SIGMA = 150.0
+DAY = 86_400
 WEAK_TAG_SCALE = 100.0  # rating points of deficit per +1 weight
 
 FloatArray = npt.NDArray[np.float64]
@@ -53,6 +58,21 @@ def weak_tag_weight[P: Hashable](
 def b1_popularity(counts: npt.NDArray[np.int64], rows: npt.NDArray[np.int64]) -> FloatArray:
     """B1 score: as-of-T solve count (``SolveTimes.counts_at(T)``)."""
     out: FloatArray = counts[rows].astype(np.float64)
+    return out
+
+
+def b3_recency[P: Hashable](
+    catalog: ProblemCatalog[P],
+    counts: npt.NDArray[np.int64],
+    rows: npt.NDArray[np.int64],
+    as_of: int,
+) -> FloatArray:
+    """B3 score: (1 + as-of-T solves) / max(1, days since the contest started).
+
+    ``rows`` must be problems whose contest had started by ``as_of`` (eligible candidates).
+    """
+    age_days = (as_of - catalog.contest_start[rows]) / DAY
+    out: FloatArray = (1.0 + counts[rows].astype(np.float64)) / np.maximum(age_days, 1.0)
     return out
 
 
