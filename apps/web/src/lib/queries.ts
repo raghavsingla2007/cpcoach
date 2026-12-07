@@ -116,3 +116,23 @@ export function useRatingHistory(handle: string, enabled: boolean) {
     apiGet("/api/v1/handles/{handle}/analytics/rating-history", { path: { handle } }, { signal }),
   );
 }
+
+export function useTags(handle: string, band: number, enabled: boolean) {
+  return useAnalytics<TagMatrix>(queryKeys.tags(handle, band), enabled, (signal) =>
+    apiGet(
+      "/api/v1/handles/{handle}/analytics/tags",
+      { path: { handle }, query: { band } },
+      { signal },
+    ),
+  );
+}
+
+export function useUpsolve(handle: string, limit: number, enabled: boolean) {
+  return useAnalytics<Upsolve>(queryKeys.upsolve(handle, limit), enabled, (signal) =>
+    apiGet(
+      "/api/v1/handles/{handle}/analytics/upsolve",
+      { path: { handle }, query: { limit } },
+      { signal },
+    ),
+  );
+}

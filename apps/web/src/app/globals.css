@@ -62,6 +62,8 @@
   --bad: oklch(0.56 0.19 27);
   --heat-0: oklch(0.95 0.01 85);
   --heat-1: oklch(0.55 0.15 150);
+  /* Label ink on the strong end of the heat scale. */
+  --heat-ink-strong: oklch(0.99 0.005 85);
   --grid-line: oklch(0.22 0.02 260 / 0.045);
 }
 
@@ -87,6 +89,7 @@
   --bad: oklch(0.68 0.19 25);
   --heat-0: oklch(0.235 0.016 262);
   --heat-1: oklch(0.74 0.16 150);
+  --heat-ink-strong: oklch(0.17 0.02 262);
   --grid-line: oklch(0.94 0.008 262 / 0.035);
 }
 

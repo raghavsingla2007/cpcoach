@@ -2,11 +2,13 @@
 
 import { AlertTriangle } from "lucide-react";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import { RatingChart } from "@/components/charts/rating-chart";
+import { TagDifficultyHeatmap } from "@/components/charts/tag-difficulty-heatmap";
 import { KpiCards, KpiCardsSkeleton } from "@/components/dashboard/kpi-cards";
 import { ProfileHeader, ProfileHeaderSkeleton } from "@/components/dashboard/profile-header";
+import { UpsolveList, UpsolveStats } from "@/components/dashboard/upsolve-list";
 import {
   ErrorState,
   SectionError,
@@ -19,11 +21,20 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Skeleton } from "@/components/ui/skeleton";
 import { useElapsed } from "@/hooks/use-elapsed";
 import { isApiError } from "@/lib/api-client";
-import { isNotSynced, useHandleSync, useOverview, useRatingHistory } from "@/lib/queries";
+import {
+  isNotSynced,
+  useHandleSync,
+  useOverview,
+  useRatingHistory,
+  useTags,
+  useUpsolve,
+} from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
 /** After this long without an answer, assume the free Render instance is waking up. */
 const WAKING_AFTER_S = 4;
+const BAND_OPTIONS = [200, 300, 500] as const;
+const UPSOLVE_LIMIT = 50;
 
 export function Section({
   title,
@@ -70,6 +81,9 @@ export function Dashboard({ handle }: { handle: string }) {
   const hasProfile = profile.data !== undefined;
   const overview = useOverview(handle, hasProfile);
   const history = useRatingHistory(handle, hasProfile);
+  const [band, setBand] = useState<number>(BAND_OPTIONS[0]);
+  const tags = useTags(handle, band, hasProfile);
+  const upsolve = useUpsolve(handle, UPSOLVE_LIMIT, hasProfile);
 
   const failure = profile.failureReason;
   const slowStart = useElapsed(profile.isPending);
@@ -149,6 +163,57 @@ export function Dashboard({ handle }: { handle: string }) {
           <SectionError error={history.error} onRetry={() => history.refetch()} />
         ) : (
           <Skeleton className="h-72 w-full sm:h-80" />
+        )}
+      </Section>
+
+      <Section
+        title="Tags × difficulty"
+        description="Share of attempts solved per tag and problem-rating band. A contest miss you upsolved later counts as one failed and one solved attempt."
+        refreshing={tags.isPlaceholderData}
+      >
+        {tags.data ? (
+          tags.data.tags.length > 0 ? (
+            <TagDifficultyHeatmap
+              data={tags.data}
+              band={band}
+              onBandChange={setBand}
+              bandOptions={BAND_OPTIONS}
+            />
+          ) : (
+            <p className="py-10 text-center text-sm text-muted-foreground">
+              No attempts on tagged problems yet.
+            </p>
+          )
+        ) : tags.isError ? (
+          <SectionError error={tags.error} onRetry={() => tags.refetch()} />
+        ) : (
+          <Skeleton className="h-96 w-full" />
+        )}
+      </Section>
+
+      <Section
+        title="Upsolve"
+        description={
+          upsolve.data
+            ? `Unsolved problems from contests you took part in, rated up to ${upsolve.data.max_problem_rating} (your rating + 300). Ones you tried during the contest come first.`
+            : "Unsolved problems from contests you took part in, within reach."
+        }
+        refreshing={upsolve.isPlaceholderData}
+      >
+        {upsolve.data ? (
+          <div className="flex flex-col gap-5">
+            <UpsolveStats data={upsolve.data} />
+            <UpsolveList data={upsolve.data} />
+          </div>
+        ) : upsolve.isError ? (
+          <SectionError error={upsolve.error} onRetry={() => upsolve.refetch()} />
+        ) : (
+          <div className="flex flex-col gap-3" aria-hidden="true">
+            <Skeleton className="h-10 w-48" />
+            {Array.from({ length: 5 }, (_, i) => (
+              <Skeleton key={i} className="h-12 w-full" />
+            ))}
+          </div>
         )}
       </Section>
     </div>
