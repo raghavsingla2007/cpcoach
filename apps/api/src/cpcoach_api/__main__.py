@@ -23,7 +23,9 @@ def main() -> None:
         reload_dirs=["apps/api/src"] if "--reload" in sys.argv[1:] else None,
         log_config=None,  # keep our structlog handler
         access_log=False,  # RequestContextMiddleware logs one line per request
-        proxy_headers=True,
+        # Off: uvicorn would rewrite the client address from X-Forwarded-For (left-most entry,
+        # spoofable). ratelimit.client_ip derives it from the raw peer + header instead.
+        proxy_headers=False,
     )
 
 

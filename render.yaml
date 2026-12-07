@@ -20,6 +20,8 @@ services:
       # Strict allowlist, comma-separated. The Vercel production URL is added in task 34.
       - key: CORS_ORIGINS
         value: http://localhost:3000
+      # Per-IP limits use the defaults (60 req/min, 6 syncs/min). TRUSTED_PROXY_CIDRS stays
+      # unset: the client IP is the right-most public X-Forwarded-For entry (ratelimit.py).
       # Neon direct endpoint. sync: false = set by hand in the Render dashboard, never in git.
       # Migrations are NOT run by the service: deploy-api.yml runs them before the deploy hook.
       - key: DATABASE_URL

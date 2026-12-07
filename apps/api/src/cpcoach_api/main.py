@@ -19,6 +19,7 @@ from .db.session import create_engine, create_session_factory
 from .errors import register_error_handlers
 from .logging import configure_logging
 from .middleware import REQUEST_ID_HEADER, RequestContextMiddleware, UnhandledErrorMiddleware
+from .ratelimit import DEFAULT_TRUSTED, RateLimitConfig, RateLimitMiddleware, parse_networks
 from .routers import analytics, handles, health
 from .services.analytics import AnalyticsService
 from .services.catalog import refresh_catalog_in_background
@@ -103,15 +104,27 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     v1.include_router(analytics.router)
     app.include_router(v1)
 
-    # add_middleware prepends: the last one added is the outermost.
+    # add_middleware prepends: the last one added is the outermost. Order (outermost first):
+    # RequestContext -> CORS -> RateLimit -> UnhandledError -> routes, so a 429 carries CORS
+    # headers and X-Request-ID, and CORS preflights never count against the limits.
     app.add_middleware(UnhandledErrorMiddleware)
+    if settings.rate_limit_enabled:
+        app.add_middleware(
+            RateLimitMiddleware,
+            config=RateLimitConfig(
+                per_minute=settings.rate_limit_per_minute,
+                sync_per_minute=settings.sync_rate_limit_per_minute,
+                trusted=DEFAULT_TRUSTED + parse_networks(settings.trusted_proxy_cidrs),
+            ),
+        )
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
         allow_credentials=False,
         allow_methods=["GET", "POST", "OPTIONS"],
         allow_headers=["Content-Type", REQUEST_ID_HEADER],
-        expose_headers=[REQUEST_ID_HEADER],
+        # Retry-After is not CORS-safelisted: expose it so the web app can honour 429/503.
+        expose_headers=[REQUEST_ID_HEADER, "Retry-After"],
         max_age=600,
     )
     app.add_middleware(RequestContextMiddleware)

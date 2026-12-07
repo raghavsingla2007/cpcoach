@@ -134,10 +134,37 @@ async def test_cors_disallowed_origin(client: httpx.AsyncClient) -> None:
 
 
 def test_cors_origins_parsing_and_no_wildcard() -> None:
-    s = Settings(_env_file=None, cors_origins=" http://a.test/ , https://b.test ")  # type: ignore[call-arg, arg-type]
-    assert s.cors_origins == ["http://a.test", "https://b.test"]
+    s = Settings(_env_file=None, cors_origins=" http://localhost:3000/ , https://b.test ")  # type: ignore[call-arg, arg-type]
+    assert s.cors_origins == ["http://localhost:3000", "https://b.test"]
     with pytest.raises(ValueError, match="wildcard"):
         Settings(_env_file=None, cors_origins="*")  # type: ignore[call-arg, arg-type]
+
+
+@pytest.mark.parametrize(
+    ("origin", "error"),
+    [
+        ("http://cpcoach.vercel.app", "https"),  # plain http only for localhost
+        ("https://cpcoach.vercel.app/path", "scheme://host"),
+        ("cpcoach.vercel.app", "scheme://host"),
+        ("ftp://x.test", "scheme://host"),
+    ],
+)
+def test_cors_origins_must_be_exact_https_origins(origin: str, error: str) -> None:
+    with pytest.raises(ValueError, match=error):
+        Settings(_env_file=None, cors_origins=origin)  # type: ignore[call-arg, arg-type]
+
+
+async def test_cors_exposes_retry_after(client: httpx.AsyncClient) -> None:
+    r = await client.get("/api/v1/health", headers={"Origin": ALLOWED})
+    exposed = {h.strip().lower() for h in r.headers["access-control-expose-headers"].split(",")}
+    assert {"x-request-id", "retry-after"} <= exposed
+
+
+async def test_cors_preflight_rejects_unlisted_method(client: httpx.AsyncClient) -> None:
+    r = await client.options(
+        "/api/v1/health", headers={"Origin": ALLOWED, "Access-Control-Request-Method": "DELETE"}
+    )
+    assert r.status_code == 400
 
 
 def test_settings_read_env_names(monkeypatch: pytest.MonkeyPatch) -> None:

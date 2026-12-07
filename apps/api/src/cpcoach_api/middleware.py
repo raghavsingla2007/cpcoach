@@ -33,6 +33,14 @@ def _incoming_request_id(scope: Scope) -> str | None:
     return None
 
 
+def _xff_hops(scope: Scope) -> int:
+    return sum(
+        len([h for h in v.split(b",") if h.strip()])
+        for k, v in scope.get("headers", [])
+        if k == b"x-forwarded-for"
+    )
+
+
 class RequestContextMiddleware:
     """Sets ``X-Request-ID`` on every response, binds it to the log context, logs one line."""
 
@@ -66,6 +74,9 @@ class RequestContextMiddleware:
                     path=scope["path"],
                     status=status_code,
                     duration_ms=round((time.perf_counter() - start) * 1000, 1),
+                    # Number of X-Forwarded-For entries (never the addresses): shows the proxy
+                    # chain in front of the app, to check ratelimit.client_ip's assumptions.
+                    xff_hops=_xff_hops(scope),
                 )
 
 

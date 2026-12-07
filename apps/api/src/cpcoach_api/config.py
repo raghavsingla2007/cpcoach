@@ -5,11 +5,18 @@ Every setting here is listed in ``.env.example``.
 
 from __future__ import annotations
 
+import ipaddress
+import re
 from functools import lru_cache
 from typing import Annotated, Literal
 
 from pydantic import AliasChoices, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+_ORIGIN = re.compile(
+    r"^(?P<scheme>https?)://(?P<host>[A-Za-z0-9.-]+|\[[0-9a-fA-F:]+\])(:\d{1,5})?$"
+)
+_LOCAL_HOSTS = {"localhost", "127.0.0.1", "[::1]"}
 
 
 class Settings(BaseSettings):
@@ -31,6 +38,14 @@ class Settings(BaseSettings):
 
     # --- CORS: comma-separated strict allowlist of exact origins (no wildcard)
     cors_origins: Annotated[list[str], NoDecode] = ["http://localhost:3000"]
+
+    # --- per-IP rate limits (ratelimit.py): in memory, one process
+    rate_limit_enabled: bool = True
+    rate_limit_per_minute: int = Field(default=60, ge=1)
+    sync_rate_limit_per_minute: int = Field(default=6, ge=1)
+    # Extra proxy ranges (CIDR, comma-separated) whose X-Forwarded-For entries are skipped when
+    # finding the client IP. Private/loopback/link-local ranges are always trusted.
+    trusted_proxy_cidrs: Annotated[list[str], NoDecode] = []
 
     # --- database (used from roadmap task 10; never logged)
     database_url: SecretStr | None = None
@@ -72,7 +87,23 @@ class Settings(BaseSettings):
             origins = [str(o).strip().rstrip("/") for o in value if str(o).strip()]
             if any("*" in o for o in origins):
                 raise ValueError("CORS_ORIGINS must list exact origins; wildcards are not allowed")
+            for origin in origins:
+                m = _ORIGIN.match(origin)
+                if m is None:
+                    raise ValueError(f"CORS origin {origin!r} must be scheme://host[:port]")
+                if m["scheme"] == "http" and m["host"] not in _LOCAL_HOSTS:
+                    raise ValueError(f"CORS origin {origin!r} must use https (except localhost)")
             return origins
+        return value
+
+    @field_validator("trusted_proxy_cidrs", mode="before")
+    @classmethod
+    def _split_cidrs(cls, value: object) -> object:
+        if isinstance(value, str):
+            value = [c.strip() for c in value.split(",") if c.strip()]
+        if isinstance(value, list):
+            for cidr in value:
+                ipaddress.ip_network(str(cidr).strip(), strict=False)  # ValueError if invalid
         return value
 
 
