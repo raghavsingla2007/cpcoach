@@ -61,7 +61,7 @@ function WeakestCallout({ tags, handle }: { tags: TagSkill[]; handle: string }) 
       </ol>
       <Button variant="link" asChild className="mt-2 h-auto px-0">
         <Link href={`/u/${encodeURIComponent(handle)}/today`}>
-          Today&apos;s problems target these <ArrowRight />
+          See today&apos;s problems <ArrowRight />
         </Link>
       </Button>
     </Card>

@@ -96,8 +96,8 @@ export default function Home() {
               An IRT model with shrinkage estimates your skill per tag, with honest error bars.
             </Feature>
             <Feature icon={<ListChecks />} title="Daily problems" status="live">
-              Ten problems a day from a LightGBM ranker, shipped only if it beats simple
-              baselines offline.
+              Ten problems a day from a LightGBM ranker. Offline it beats a heuristic baseline
+              and ties a strong contest-recency baseline (see the model card).
             </Feature>
           </div>
         </section>
