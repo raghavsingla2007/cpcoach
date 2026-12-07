@@ -42,7 +42,7 @@ from cpcoach_core.popularity import SolveTimes
 from cpcoach_core.problems import TAGS, ProblemCatalog, ProblemRecord
 from cpcoach_core.rating_history import RatingChangeRecord
 from cpcoach_core.reasons import reasons_for
-from cpcoach_core.skill import GLOBAL_TAG
+from cpcoach_core.skill import GLOBAL_TAG, build_observations, expected_solve
 from cpcoach_core.user_state import UserState, build_user_state
 
 from ..db.models import CFHandle
@@ -63,7 +63,7 @@ from ..schemas.recommendations import (
     Strategy,
     TagSkill,
 )
-from .analytics import problem_url
+from .analytics import ExpectedRates, problem_url
 from .codeforces import utcnow
 
 logger = structlog.stdlib.get_logger(__name__)
@@ -150,6 +150,37 @@ def compute_list(
     return Computed(strategy, fallback, items), state
 
 
+def expected_tag_band(
+    state: UserState[int], catalog: ProblemCatalog[int], width: int
+) -> ExpectedRates:
+    """What the skill model expects from the user's **overall** level for the attempts they
+    made, aggregated like ``GET /analytics/tags`` (bands ``floor(rating / width) * width``).
+
+    Each attempt is predicted at its own time and context without the per-tag offsets
+    (``core.skill.expected_solve``), so a tag or band whose observed solve rate falls short of
+    this is weaker than the user's level would suggest; with the offsets the weak tags would be
+    explained away.
+    """
+    obs = build_observations(state.attempts, catalog, state.history, as_of=state.as_of)
+    if len(obs) == 0:
+        return ExpectedRates({}, {})
+    p = expected_solve(state.skill, obs)
+    band = (np.floor(obs.difficulty / width) * width).astype(np.int64)
+    cells: dict[tuple[str | None, int], float] = {}
+    rows: dict[str, float] = {}
+    columns: list[tuple[str | None, npt.NDArray[np.bool_]]] = [(None, np.ones(len(obs), bool))]
+    columns += [(tag, obs.tags[:, j]) for j, tag in enumerate(TAGS)]
+    for tag, mask in columns:
+        if not mask.any():
+            continue
+        if tag is not None:
+            rows[tag] = float(p[mask].mean())
+        for b in np.unique(band[mask]):
+            sel = mask & (band == b)
+            cells[(tag, int(b))] = float(p[sel].mean())
+    return ExpectedRates(cells, rows)
+
+
 def skill_rows(state: UserState[int]) -> list[repo.SkillRow]:
     """``skill_estimates`` rows: ``_global`` (offset sd 0 by definition), then every tag."""
     fit = state.skill
@@ -222,6 +253,22 @@ class RecommenderService:
                 computed_at=now,
             )
         return now
+
+    # ------------------------------------------------------------------ heatmap baseline
+    async def expected_rates(self, handle_id: int, width: int) -> ExpectedRates:
+        """``expected_tag_band`` for a synced handle as of now (the dashboard heatmap's
+        "vs expected" mode)."""
+        view = await self.catalog()
+        subs, changes = await self._state_inputs(handle_id)
+        now = int(self._clock().timestamp())
+
+        def compute() -> ExpectedRates:
+            state = build_user_state(
+                subs, changes, view.catalog, as_of=now, params=self.model.bundle.skill
+            )
+            return expected_tag_band(state, view.catalog, width)
+
+        return await run_in_threadpool(compute)
 
     # ------------------------------------------------------------------ skills
     async def skills(self, handle: str) -> Skills:

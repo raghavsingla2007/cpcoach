@@ -760,6 +760,11 @@ export interface components {
              * @description Problem-rating band start; null = unrated.
              */
             band_start: number | null;
+            /**
+             * Expected Rate
+             * @description Solve rate the skill model expects for these attempts from the handle's overall level (rating at the time + global offset + context bias, no per-tag offsets), i.e. the mean in-sample P(solve). Null for unrated problems or when it cannot be computed.
+             */
+            expected_rate?: number | null;
             /** Solve Rate */
             solve_rate: number | null;
             /** Solved */
@@ -794,6 +799,11 @@ export interface components {
              * @description Non-empty bands only, in `bands` order.
              */
             cells: components["schemas"]["TagCell"][];
+            /**
+             * Expected Rate
+             * @description Over the row's attempts on rated problems. Solve rate the skill model expects for these attempts from the handle's overall level (rating at the time + global offset + context bias, no per-tag offsets), i.e. the mean in-sample P(solve). Null for unrated problems or when it cannot be computed.
+             */
+            expected_rate?: number | null;
             /** Solve Rate */
             solve_rate: number | null;
             /** Solved */

@@ -7,10 +7,12 @@ calls Codeforces. A handle that was never synced is ``404 not_synced``, like ``G
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Awaitable, Callable, Iterable, Sequence
+from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import cast
 
+import structlog
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..db.models import CFHandle
@@ -39,12 +41,29 @@ from ..schemas.analytics import (
 )
 from .codeforces import utcnow
 
+logger = structlog.stdlib.get_logger(__name__)
+
 ACTIVITY_DAYS = 365
 RECENT_SOLVES_DAYS = 30
 UPSOLVE_REACH = 300  # "within reach": up to this many points above the handle's rating
 UNRATED_BASE = 1200  # rating assumed for a handle with no rated contest
 MIN_BASE = 800  # lowest Codeforces problem rating
 GYM_MIN_CONTEST_ID = 100_000  # gym contests have ids >= 100000
+
+
+@dataclass(frozen=True)
+class ExpectedRates:
+    """Mean in-sample P(solve) of a handle's attempts on rated problems, by tag x rating band
+    (``cells``; tag ``None`` = every attempt once, the column totals) and by tag (``rows``).
+    Unrated problems have no prediction, so they appear in neither. Computed by the
+    recommender service (it holds the skill model and the catalog)."""
+
+    cells: dict[tuple[str | None, int], float]
+    rows: dict[str, float]
+
+
+#: ``(handle_id, band_width) -> ExpectedRates``
+ExpectedProvider = Callable[[int, int], Awaitable[ExpectedRates]]
 
 
 # ----------------------------------------------------------------------------- pure helpers
@@ -80,9 +99,16 @@ def reach_ceiling(rating: int | None) -> int:
 
 # ----------------------------------------------------------------------------- service
 class AnalyticsService:
-    def __init__(self, sessions: SessionFactory, *, clock: Callable[[], datetime] = utcnow) -> None:
+    def __init__(
+        self,
+        sessions: SessionFactory,
+        *,
+        clock: Callable[[], datetime] = utcnow,
+        expected: ExpectedProvider | None = None,
+    ) -> None:
         self._sessions = sessions
         self._clock = clock
+        self._expected = expected
 
     async def _handle(self, session: AsyncSession, handle: str) -> CFHandle:
         row = await get_handle(session, handle)
@@ -157,6 +183,7 @@ class AnalyticsService:
             h = await self._handle(session, handle)
             cells = await repo.tag_band_cells(session, h.id, band)
             totals = await repo.band_totals(session, h.id, band)
+        expected = await self._expected_rates(h, band)
 
         by_tag: dict[str, list[repo.Cell]] = {}
         for c in cells:
@@ -173,16 +200,31 @@ class AnalyticsService:
                     attempts=attempts,
                     solved=solved,
                     solve_rate=rate(solved, attempts),
-                    cells=[_cell(c) for _, c in order_bands((c.band_start, c) for c in tag_cells)],
+                    expected_rate=_round(expected.rows.get(tag)),
+                    cells=[
+                        _cell(c, expected)
+                        for _, c in order_bands((c.band_start, c) for c in tag_cells)
+                    ],
                 )
             )
         rows.sort(key=lambda r: (-r.attempts, r.tag))
         return TagMatrix(
             handle=h.handle,
             band=band,
-            bands=[_cell(c) for _, c in order_bands((c.band_start, c) for c in totals)],
+            bands=[_cell(c, expected) for _, c in order_bands((c.band_start, c) for c in totals)],
             tags=rows,
         )
+
+    async def _expected_rates(self, h: CFHandle, band: int) -> ExpectedRates:
+        """The skill model's expected rates, or none: the heatmap's raw mode still works if
+        they cannot be computed (no model service, or a failure, which is logged)."""
+        if self._expected is None:
+            return ExpectedRates({}, {})
+        try:
+            return await self._expected(h.id, band)
+        except Exception:
+            logger.exception("expected rates failed", handle=h.handle, band=band)
+            return ExpectedRates({}, {})
 
     async def rating_history(self, handle: str) -> RatingHistory:
         async with self._sessions() as session:
@@ -244,10 +286,16 @@ class AnalyticsService:
         )
 
 
-def _cell(c: repo.Cell) -> TagCell:
+def _round(x: float | None) -> float | None:
+    return None if x is None else round(x, 4)
+
+
+def _cell(c: repo.Cell, expected: ExpectedRates) -> TagCell:
+    exp = None if c.band_start is None else expected.cells.get((c.tag, c.band_start))
     return TagCell(
         band_start=c.band_start,
         attempts=c.attempts,
         solved=c.solved,
         solve_rate=rate(c.solved, c.attempts),
+        expected_rate=_round(exp),
     )

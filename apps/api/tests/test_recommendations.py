@@ -31,10 +31,15 @@ from cpcoach_api.repositories.catalog import (
     upsert_contests,
     upsert_problemset,
 )
+from cpcoach_api.repositories.handles import get_handle
+from cpcoach_api.repositories.history import load_user_history
+from cpcoach_api.services.analytics import AnalyticsService
 from cpcoach_api.services.codeforces import CodeforcesGateway
-from cpcoach_api.services.recommender import RecommenderService
+from cpcoach_api.services.recommender import RecommenderService, expected_tag_band
 from cpcoach_api.services.sync import HandleSyncService, SyncPolicy
 from cpcoach_core.problems import TAGS
+from cpcoach_core.skill import build_observations, expected_solve
+from cpcoach_core.user_state import build_user_state
 
 DAY = 86_400
 TAG_SETS = (("dp",), ("greedy",), ("math", "greedy"), ("graphs",), ("dp", "math"), ("strings",))
@@ -294,6 +299,51 @@ async def test_skills(env: Env) -> None:
     assert tags[0]["tag"] == "dp"  # the weakest
     assert body["global_skill"]["delta"] == 0
     assert datetime.fromisoformat(body["computed_at"]) == env.clock.now  # refit on sync
+
+
+async def test_heatmap_expected_rates_show_the_weak_tag(env: Env) -> None:
+    await env.sync()
+    env.app.state.analytics = AnalyticsService(
+        env.sessions, clock=env.clock, expected=env.recommender.expected_rates
+    )
+    r = await env.client.get("/api/v1/handles/alice/analytics/tags", params={"band": 300})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    cells = [c for row in body["tags"] for c in row["cells"]] + body["bands"]
+    assert cells and all(0 < c["expected_rate"] < 1 for c in cells)  # all problems are rated
+    rows = {t["tag"]: t for t in body["tags"]}
+    gap = {tag: rows[tag]["solve_rate"] - rows[tag]["expected_rate"] for tag in rows}
+    # alice fails every dp practice attempt: far below what her overall level implies, and
+    # further below than her other tags.
+    assert gap["dp"] < -0.1
+    assert gap["dp"] < min(g for tag, g in gap.items() if tag != "dp")
+
+
+async def test_expected_rates_match_a_direct_computation(env: Env) -> None:
+    await env.sync()
+    async with env.sessions() as s:
+        row = await get_handle(s, "alice")
+        assert row is not None
+        history = await load_user_history(s, row.id)
+    rates = await env.recommender.expected_rates(row.id, 500)
+    view = await env.recommender.catalog()
+    state = build_user_state(
+        history.submissions,
+        history.rating_changes,
+        view.catalog,
+        as_of=int(env.clock.now.timestamp()),
+        params=env.recommender.model.bundle.skill,
+    )
+    obs = build_observations(state.attempts, view.catalog, state.history, as_of=state.as_of)
+    p = expected_solve(state.skill, obs)
+    band = np.floor(obs.difficulty / 500) * 500
+    j = TAGS.index("greedy")
+    sel = obs.tags[:, j] & (band == 1000)
+    assert sel.any()
+    assert rates.cells[("greedy", 1000)] == pytest.approx(float(p[sel].mean()))
+    assert rates.cells[(None, 1000)] == pytest.approx(float(p[band == 1000].mean()))
+    assert rates.rows["greedy"] == pytest.approx(float(p[obs.tags[:, j]].mean()))
+    assert expected_tag_band(state, view.catalog, 500) == rates
 
 
 async def test_gate_failed_serves_b2(env: Env) -> None:

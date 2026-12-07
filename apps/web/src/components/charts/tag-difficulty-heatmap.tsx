@@ -28,6 +28,39 @@ function bandKey(start: number | null | undefined): string {
  * Low-sample cells are faded by halving the mix (not with opacity, which would also fade the
  * label); the label ink is chosen from the faded fill so it keeps its contrast.
  */
+export type HeatMode = "expected" | "raw";
+
+/** In "vs expected" mode a gap of this many percentage points (or more) gets full colour. */
+export const FULL_GAP = 0.25;
+
+/** Observed minus expected solve rate (null when the model has no prediction). */
+export function gap(cell: { solve_rate?: number | null; expected_rate?: number | null }): number | null {
+  if (cell.solve_rate === null || cell.solve_rate === undefined) return null;
+  if (cell.expected_rate === null || cell.expected_rate === undefined) return null;
+  return cell.solve_rate - cell.expected_rate;
+}
+
+/**
+ * Diverging fill for "vs expected": blue above, red below, the neutral heat-0 at zero. Same
+ * fading and ink rules as `heatStyle`.
+ */
+export function gapStyle(g: number | null, faded = false): CSSProperties {
+  if (g === null) {
+    return { backgroundColor: "var(--color-heat-0)", color: "var(--color-muted-foreground)" };
+  }
+  const p = Math.round(Math.min(1, Math.abs(g) / FULL_GAP) * 100 * (faded ? 0.5 : 1));
+  const pole = g >= 0 ? "var(--color-div-above)" : "var(--color-div-below)";
+  return {
+    backgroundColor: `color-mix(in oklch, ${pole} ${p}%, var(--color-heat-0))`,
+    color: p >= 55 ? "var(--heat-ink-strong)" : "var(--color-foreground)",
+  };
+}
+
+function formatGap(g: number): string {
+  const pts = Math.round(g * 100);
+  return pts > 0 ? `+${pts} pts` : pts < 0 ? `−${Math.abs(pts)} pts` : "±0 pts";
+}
+
 export function heatStyle(rate: number | null | undefined, faded = false): CSSProperties {
   const p = Math.round((rate ?? 0) * 100 * (faded ? 0.5 : 1));
   return {
@@ -37,9 +70,11 @@ export function heatStyle(rate: number | null | undefined, faded = false): CSSPr
 }
 
 function describe(tag: string, cell: Cell, width: number): string {
+  const g = gap(cell);
   return (
     `${tag}, ${bandLabel(cell.band_start, width)}: ${formatInt(cell.solved)} of ` +
-    `${formatInt(cell.attempts)} attempts solved (${formatPct(cell.solve_rate)})`
+    `${formatInt(cell.attempts)} attempts solved (${formatPct(cell.solve_rate)})` +
+    (g === null ? "" : `, expected ${formatPct(cell.expected_rate)} at your level`)
   );
 }
 
@@ -55,11 +90,16 @@ export function TagDifficultyHeatmap({
   band,
   onBandChange,
   bandOptions,
+  mode,
+  onModeChange,
 }: {
   data: TagMatrix;
   band: number;
   onBandChange: (band: number) => void;
   bandOptions: readonly number[];
+  /** "expected" needs `expected_rate` in the data; without it the map falls back to raw. */
+  mode: HeatMode;
+  onModeChange: (mode: HeatMode) => void;
 }) {
   const [showAll, setShowAll] = useState(false);
   const [hover, setHover] = useState<Hover | null>(null);
@@ -74,6 +114,8 @@ export function TagDifficultyHeatmap({
     }
     return m;
   }, [data]);
+  const hasExpected = columns.some((c) => c.expected_rate !== null && c.expected_rate !== undefined);
+  const shown: HeatMode = hasExpected ? mode : "raw";
   const allAttempts = columns.reduce((s, c) => s + c.attempts, 0);
   const allSolved = columns.reduce((s, c) => s + c.solved, 0);
 
@@ -91,25 +133,52 @@ export function TagDifficultyHeatmap({
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div role="group" aria-label="Rating band width" className="flex rounded-md border p-0.5">
-          {bandOptions.map((w) => (
-            <button
-              key={w}
-              type="button"
-              onClick={() => onBandChange(w)}
-              aria-pressed={w === band}
-              className={cn(
-                "rounded px-2.5 py-1 font-mono text-xs transition-colors",
-                w === band
-                  ? "bg-secondary text-foreground"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {w} pts
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-2">
+          {hasExpected ? (
+            <div role="group" aria-label="Colour mode" className="flex rounded-md border p-0.5">
+              {(
+                [
+                  ["expected", "vs expected"],
+                  ["raw", "Solve rate"],
+                ] as const
+              ).map(([m, label]) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => onModeChange(m)}
+                  aria-pressed={m === shown}
+                  className={cn(
+                    "rounded px-2.5 py-1 text-xs transition-colors",
+                    m === shown
+                      ? "bg-secondary text-foreground"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          ) : null}
+          <div role="group" aria-label="Rating band width" className="flex rounded-md border p-0.5">
+            {bandOptions.map((w) => (
+              <button
+                key={w}
+                type="button"
+                onClick={() => onBandChange(w)}
+                aria-pressed={w === band}
+                className={cn(
+                  "rounded px-2.5 py-1 font-mono text-xs transition-colors",
+                  w === band
+                    ? "bg-secondary text-foreground"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {w} pts
+              </button>
+            ))}
+          </div>
         </div>
-        <Legend />
+        <Legend mode={shown} />
       </div>
 
       <div ref={wrapRef} className="relative" onPointerLeave={() => setHover(null)}>
@@ -117,7 +186,8 @@ export function TagDifficultyHeatmap({
           <table className="w-full border-separate border-spacing-0.5 text-xs">
             <caption className="sr-only">
               Solve rate by tag (rows) and problem-rating band (columns). Each cell shows the
-              number of attempts; colour shows the share solved.
+              number of attempts; colour shows the share solved, or in &quot;vs expected&quot; mode
+              how far it is above or below what the skill model expects at your level.
             </caption>
             <thead>
               <tr>
@@ -150,6 +220,7 @@ export function TagDifficultyHeatmap({
                   columns={columns}
                   cells={lookup.get(row.tag)}
                   width={data.band}
+                  mode={shown}
                   onEnter={onEnter}
                   onLeave={() => setHover(null)}
                 />
@@ -163,7 +234,7 @@ export function TagDifficultyHeatmap({
                 </th>
                 {columns.map((c) => (
                   <td key={bandKey(c.band_start)} className="pt-2">
-                    <HeatCell tag="All problems" cell={c} width={data.band} onEnter={onEnter} onLeave={() => setHover(null)} />
+                    <HeatCell tag="All problems" cell={c} width={data.band} mode={shown} onEnter={onEnter} onLeave={() => setHover(null)} />
                   </td>
                 ))}
                 <td className="pt-2 pl-3">
@@ -184,6 +255,14 @@ export function TagDifficultyHeatmap({
             <p className="text-muted-foreground">
               {formatInt(hover.cell.solved)} of {formatInt(hover.cell.attempts)} attempts solved
             </p>
+            {gap(hover.cell) !== null ? (
+              <p className="mt-1">
+                Expected at your level: {formatPct(hover.cell.expected_rate)}{" "}
+                <span className="font-mono tabular">({formatGap(gap(hover.cell) ?? 0)})</span>
+              </p>
+            ) : hover.cell.band_start === null ? (
+              <p className="mt-1 text-muted-foreground">Unrated problems: no expectation.</p>
+            ) : null}
             <p className="mt-1 font-mono text-muted-foreground">
               {hover.tag} · {bandLabel(hover.cell.band_start, data.band)}
             </p>
@@ -205,6 +284,7 @@ function HeatRow({
   columns,
   cells,
   width,
+  mode,
   onEnter,
   onLeave,
 }: {
@@ -212,6 +292,7 @@ function HeatRow({
   columns: Cell[];
   cells: Map<string, Cell> | undefined;
   width: number;
+  mode: HeatMode;
   onEnter: (tag: string, cell: Cell) => (e: PointerEvent<HTMLElement> | FocusEvent<HTMLElement>) => void;
   onLeave: () => void;
 }) {
@@ -229,7 +310,7 @@ function HeatRow({
         return (
           <td key={bandKey(c.band_start)}>
             {cell ? (
-              <HeatCell tag={row.tag} cell={cell} width={width} onEnter={onEnter} onLeave={onLeave} />
+              <HeatCell tag={row.tag} cell={cell} width={width} mode={mode} onEnter={onEnter} onLeave={onLeave} />
             ) : (
               <div
                 className="flex h-8 min-w-9 items-center justify-center rounded-sm text-muted-foreground/40"
@@ -242,7 +323,11 @@ function HeatRow({
         );
       })}
       <td className="pl-3">
-        <RateBar solved={row.solved} attempts={row.attempts} />
+        <RateBar
+          solved={row.solved}
+          attempts={row.attempts}
+          gap={mode === "expected" ? gap(row) : null}
+        />
       </td>
     </tr>
   );
@@ -252,12 +337,14 @@ function HeatCell({
   tag,
   cell,
   width,
+  mode,
   onEnter,
   onLeave,
 }: {
   tag: string;
   cell: Cell;
   width: number;
+  mode: HeatMode;
   onEnter: (tag: string, cell: Cell) => (e: PointerEvent<HTMLElement> | FocusEvent<HTMLElement>) => void;
   onLeave: () => void;
 }) {
@@ -274,14 +361,22 @@ function HeatCell({
         "flex h-8 min-w-9 cursor-default items-center justify-center rounded-sm font-mono tabular transition-[filter] outline-offset-1 hover:brightness-110 focus-visible:outline-2 focus-visible:outline-ring",
         low && "italic",
       )}
-      style={heatStyle(cell.solve_rate, low)}
+      style={mode === "expected" ? gapStyle(gap(cell), low) : heatStyle(cell.solve_rate, low)}
     >
       {cell.attempts}
     </div>
   );
 }
 
-function RateBar({ solved, attempts }: { solved: number; attempts: number }) {
+function RateBar({
+  solved,
+  attempts,
+  gap: g = null,
+}: {
+  solved: number;
+  attempts: number;
+  gap?: number | null;
+}) {
   const rate = attempts === 0 ? 0 : solved / attempts;
   return (
     <div className="flex items-center gap-2 whitespace-nowrap">
@@ -290,31 +385,51 @@ function RateBar({ solved, attempts }: { solved: number; attempts: number }) {
       </div>
       <span className="font-mono tabular text-muted-foreground">
         {formatPct(rate)} <span className="text-muted-foreground/70">· {formatInt(attempts)}</span>
+        {g !== null ? (
+          <span className="ml-1.5 text-foreground" title="vs expected at your level">
+            {formatGap(g)}
+          </span>
+        ) : null}
       </span>
     </div>
   );
 }
 
-function Legend() {
+function Legend({ mode }: { mode: HeatMode }) {
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-      <div className="flex items-center gap-2">
-        <span>0%</span>
-        <span
-          aria-hidden="true"
-          className="h-2.5 w-28 rounded-sm"
-          style={{
-            background: "linear-gradient(90deg in oklch, var(--color-heat-0), var(--color-heat-1))",
-          }}
-        />
-        <span>100% solved</span>
-      </div>
+      {mode === "expected" ? (
+        <div className="flex items-center gap-2">
+          <span>below expected</span>
+          <span
+            aria-hidden="true"
+            className="h-2.5 w-28 rounded-sm"
+            style={{
+              background:
+                "linear-gradient(90deg in oklch, var(--color-div-below), var(--color-heat-0), var(--color-div-above))",
+            }}
+          />
+          <span>above (±{Math.round(FULL_GAP * 100)} pts = full)</span>
+        </div>
+      ) : (
+        <div className="flex items-center gap-2">
+          <span>0%</span>
+          <span
+            aria-hidden="true"
+            className="h-2.5 w-28 rounded-sm"
+            style={{
+              background: "linear-gradient(90deg in oklch, var(--color-heat-0), var(--color-heat-1))",
+            }}
+          />
+          <span>100% solved</span>
+        </div>
+      )}
       <span>numbers = attempts</span>
       <span className="flex items-center gap-1.5">
         <span
           aria-hidden="true"
           className="inline-block size-3 rounded-sm"
-          style={heatStyle(1, true)}
+          style={mode === "expected" ? gapStyle(FULL_GAP, true) : heatStyle(1, true)}
         />
         faded = fewer than {LOW_SAMPLE}
       </span>

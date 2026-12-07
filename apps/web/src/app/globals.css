@@ -28,6 +28,9 @@
   /* Single-hue scale for the heatmap (solve rate 0 -> 1). */
   --color-heat-0: var(--heat-0);
   --color-heat-1: var(--heat-1);
+  /* Diverging pair for "vs expected" (blue above, red below, neutral midpoint = heat-0). */
+  --color-div-above: var(--div-above);
+  --color-div-below: var(--div-below);
 
   --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-plex-mono), ui-monospace, SFMono-Regular, monospace;
@@ -64,6 +67,8 @@
   --heat-1: oklch(0.55 0.15 150);
   /* Label ink on the strong end of the heat scale. */
   --heat-ink-strong: oklch(0.99 0.005 85);
+  --div-above: oklch(0.52 0.15 252);
+  --div-below: oklch(0.56 0.19 27);
   --grid-line: oklch(0.22 0.02 260 / 0.045);
 }
 
@@ -90,6 +95,8 @@
   --heat-0: oklch(0.235 0.016 262);
   --heat-1: oklch(0.74 0.16 150);
   --heat-ink-strong: oklch(0.17 0.02 262);
+  --div-above: oklch(0.72 0.13 245);
+  --div-below: oklch(0.7 0.17 27);
   --grid-line: oklch(0.94 0.008 262 / 0.035);
 }
 

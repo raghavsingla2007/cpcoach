@@ -18,6 +18,7 @@ from cpcoach_core.skill import (
     Observations,
     SkillParams,
     build_observations,
+    expected_solve,
     fit_skill,
     sigmoid,
 )
@@ -195,6 +196,59 @@ def test_prediction_uses_tag_mean_and_context_bias() -> None:
     assert logits[1] == pytest.approx(K * (fit.theta_global - 1500) + 0.5)  # no tags: global
     p = fit.p_solve(np.array([1500.0]), tags[:1], np.array([0], dtype=np.int8))
     assert p[0] == pytest.approx(float(sigmoid(np.array([expected0 - 0.5]))[0]))
+
+
+def test_expected_solve_with_tags_matches_the_fitted_prediction() -> None:
+    rng = np.random.default_rng(16)
+    params = SkillParams(b_ctx=(0.0, 0.5, 0.25, 0.75), h_days=None)
+    obs = simulate(rng, n=800, rating=1500, g=50.0, delta={DP: -200.0})
+    obs = Observations(  # mixed contexts, rating constant (so B_u(s) = R_u(T))
+        t=obs.t,
+        difficulty=obs.difficulty,
+        rating=obs.rating,
+        tags=obs.tags,
+        context=rng.integers(0, 4, len(obs)).astype(np.int8),
+        solved=obs.solved,
+    )
+    fit = fit_skill(obs, as_of=T, rating=1500, params=params)
+    got = expected_solve(fit, obs, use_tags=True)
+    assert np.allclose(got, fit.p_solve(obs.difficulty, obs.tags, obs.context))
+    # Without the tag offsets: the overall level only.
+    no_tags = expected_solve(fit, obs)
+    want = sigmoid(K * (fit.theta_global - obs.difficulty) + np.asarray(params.b_ctx)[obs.context])
+    assert np.allclose(no_tags, want)
+    assert len(expected_solve(fit, Observations.empty())) == 0
+
+
+def test_expected_solve_shows_a_weak_tag_only_without_tag_offsets() -> None:
+    rng = np.random.default_rng(17)
+    obs = simulate(rng, n=4000, rating=1600, g=0.0, delta={DP: -250.0}, tags_used=(DP, MATH))
+    fit = fit_skill(obs, as_of=T, rating=1600, params=SkillParams(tau=300.0, h_days=None))
+    dp = obs.tags[:, DP] & ~obs.tags[:, MATH]
+    observed = obs.solved[dp].mean()
+    overall = expected_solve(fit, obs)[dp].mean()
+    per_tag = expected_solve(fit, obs, use_tags=True)[dp].mean()
+    assert observed < overall - 0.1  # dp is clearly below what the overall level implies
+    assert abs(observed - per_tag) < 0.03  # the tag offset explains it away (in-sample)
+
+
+def test_expected_solve_judges_each_attempt_at_the_rating_it_had() -> None:
+    tags = np.zeros((2, N_TAGS), dtype=np.bool_)
+    obs = Observations(
+        t=np.array([T - 400 * DAY, T - DAY], dtype=np.int64),
+        difficulty=np.array([1500.0, 1500.0]),
+        rating=np.array([1200.0, np.nan]),  # then 1200; unknown -> the current rating
+        tags=tags,
+        context=np.zeros(2, dtype=np.int8),
+        solved=np.array([True, True]),
+    )
+    fit = fit_skill(obs, as_of=T, rating=1800, params=SkillParams(h_days=None))
+    p = expected_solve(fit, obs)
+    assert p[0] == pytest.approx(float(sigmoid(np.array([K * (1200 + fit.g - 1500)]))[0]))
+    assert p[1] == pytest.approx(float(sigmoid(np.array([K * (1800 + fit.g - 1500)]))[0]))
+    unrated = fit_skill(obs, as_of=T, rating=None, params=SkillParams(h_days=None))
+    q = expected_solve(unrated, obs)
+    assert np.allclose(q, sigmoid(K * (1200 + unrated.g - obs.difficulty)))
 
 
 def test_fit_ignores_observations_after_as_of() -> None:

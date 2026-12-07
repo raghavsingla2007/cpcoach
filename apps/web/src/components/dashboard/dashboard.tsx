@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 
 import { RatingChart } from "@/components/charts/rating-chart";
-import { TagDifficultyHeatmap } from "@/components/charts/tag-difficulty-heatmap";
+import { TagDifficultyHeatmap, type HeatMode } from "@/components/charts/tag-difficulty-heatmap";
 import { KpiCards, KpiCardsSkeleton } from "@/components/dashboard/kpi-cards";
 import { UpsolveList, UpsolveStats } from "@/components/dashboard/upsolve-list";
 import { useHandle } from "@/components/handle/handle-shell";
@@ -49,6 +49,7 @@ export function Dashboard() {
   const history = useRatingHistory(handle, true);
   const [band, setBand] = useState<number>(BAND_OPTIONS[0]);
   const tags = useTags(handle, band, true);
+  const [heatMode, setHeatMode] = useState<HeatMode>("expected");
   const upsolve = useUpsolve(handle, UPSOLVE_LIMIT, true);
 
   return (
@@ -85,7 +86,7 @@ export function Dashboard() {
 
       <Section
         title="Tags × difficulty"
-        description="Share of attempts solved per tag and problem-rating band. A contest miss you upsolved later counts as one failed and one solved attempt."
+        description="Per tag and problem-rating band. “vs expected” colours each cell by how its solve rate compares with what the skill model expects from your overall level (rating at the time, context, problem rating; no per-tag adjustment), so weak spots show even when you solve almost everything. “Solve rate” shows the raw share. A contest miss you upsolved later counts as one failed and one solved attempt."
         refreshing={tags.isPlaceholderData}
       >
         {tags.data ? (
@@ -95,6 +96,8 @@ export function Dashboard() {
               band={band}
               onBandChange={setBand}
               bandOptions={BAND_OPTIONS}
+              mode={heatMode}
+              onModeChange={setHeatMode}
             />
           ) : (
             <p className="py-10 text-center text-sm text-muted-foreground">

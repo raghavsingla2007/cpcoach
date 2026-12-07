@@ -33,6 +33,7 @@ from cpcoach_api.main import create_app
 from cpcoach_api.schemas.analytics import Overview, RatingHistory, TagMatrix, Upsolve
 from cpcoach_api.services.analytics import (
     AnalyticsService,
+    ExpectedRates,
     problem_url,
     reach_ceiling,
     streaks,
@@ -248,7 +249,13 @@ async def test_tag_band_matrix(env: Env) -> None:
     assert body["band"] == 200
 
     def cell(band: int | None, attempts: int, solved: int, rate: float | None) -> dict[str, Any]:
-        return {"band_start": band, "attempts": attempts, "solved": solved, "solve_rate": rate}
+        return {
+            "band_start": band,
+            "attempts": attempts,
+            "solved": solved,
+            "solve_rate": rate,
+            "expected_rate": None,  # no skill-model provider in this fixture
+        }
 
     # Column totals count every attempt once (P9 has no tags; P11 is unrated -> null, last).
     assert body["bands"] == [
@@ -270,6 +277,7 @@ async def test_tag_band_matrix(env: Env) -> None:
         "attempts": 3,
         "solved": 3,
         "solve_rate": 1.0,
+        "expected_rate": None,
         "cells": [cell(800, 2, 2, 1.0), cell(1000, 1, 1, 1.0)],
     }
     # P2: contest miss + upsolve = 2 attempts, 1 solved (attempts are the unit).
@@ -284,6 +292,44 @@ async def test_tag_band_width_parameter(env: Env) -> None:
     assert body["band"] == 500
     math = next(t for t in body["tags"] if t["tag"] == "math")
     assert [(c["band_start"], c["attempts"]) for c in math["cells"]] == [(500, 2), (1000, 1)]
+
+
+async def test_tag_matrix_takes_expected_rates_from_the_provider(env: Env) -> None:
+    calls: list[int] = []
+
+    async def provider(handle_id: int, width: int) -> ExpectedRates:
+        calls.append(width)
+        return ExpectedRates(
+            cells={(None, 1200): 0.61234, ("greedy", 1200): 0.7, ("greedy", 1600): 0.4},
+            rows={"greedy": 0.55},
+        )
+
+    env.app.state.analytics = AnalyticsService(
+        env.app.state.db_sessions, clock=lambda: NOW, expected=provider
+    )
+    body = (await env.get("tags")).json()
+    assert calls == [200]
+    bands = {b["band_start"]: b["expected_rate"] for b in body["bands"]}
+    assert bands[1200] == 0.6123 and bands[800] is None and bands[None] is None
+    greedy = next(t for t in body["tags"] if t["tag"] == "greedy")
+    assert greedy["expected_rate"] == 0.55
+    assert [c["expected_rate"] for c in greedy["cells"]] == [0.7, 0.4]
+    strings = next(t for t in body["tags"] if t["tag"] == "strings")
+    assert strings["expected_rate"] is None  # only an unrated problem: no prediction
+
+
+async def test_tag_matrix_without_expected_rates_when_the_provider_fails(env: Env) -> None:
+    async def broken(handle_id: int, width: int) -> ExpectedRates:
+        raise RuntimeError("boom")
+
+    env.app.state.analytics = AnalyticsService(
+        env.app.state.db_sessions, clock=lambda: NOW, expected=broken
+    )
+    r = await env.get("tags")
+    assert r.status_code == 200
+    body = r.json()
+    assert all(b["expected_rate"] is None for b in body["bands"])
+    assert body["tags"] and all(t["expected_rate"] is None for t in body["tags"])
 
 
 @pytest.mark.parametrize("band", [0, 50, 150, 1100, "x"])

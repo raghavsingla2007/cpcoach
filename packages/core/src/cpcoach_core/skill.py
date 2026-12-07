@@ -274,12 +274,7 @@ def fit_skill(
     rated = rating is not None
     r_now = float(rating) if rating is not None else params.unrated_mean
 
-    # Base rating of each observation: the rating then (``build_observations``); for users
-    # unrated as of T the prior mean.
-    if rated:
-        base = np.where(np.isnan(obs.rating), r_now, obs.rating)
-    else:
-        base = np.full(len(obs), params.unrated_mean)
+    base = _base_rating(obs, rated=rated, rating=r_now)
 
     b = np.asarray(params.b_ctx, dtype=np.float64)
     offset = K * (base - obs.difficulty) + b[obs.context.astype(np.intp)]
@@ -338,6 +333,33 @@ def fit_skill(
         n_total=len(obs),
         params=params,
     )
+
+
+def _base_rating(obs: Observations, *, rated: bool, rating: float) -> FloatArray:
+    """Base rating B_u(s) of each observation: the rating then (``build_observations``; the
+    current ``rating`` where unknown); for users unrated as of T, ``rating`` (the prior mean)."""
+    if rated:
+        out: FloatArray = np.where(np.isnan(obs.rating), rating, obs.rating)
+        return out
+    return np.full(len(obs), rating)
+
+
+def expected_solve(fit: SkillFit, obs: Observations, *, use_tags: bool = False) -> FloatArray:
+    """In-sample P(solve) of each observation (an attempt already made) under ``fit``.
+
+    Each attempt is judged at its own time and context, exactly as in the fit: base rating then
+    (``B_u(s)``) + the global offset ``g`` + the context bias, against the problem rating. With
+    ``use_tags`` the attempt's mean tag offset is added too; without it (the default) the
+    prediction is what the user's *overall* level implies, so comparing observed solves with it
+    shows where tags or difficulty bands deviate from that level (the dashboard's "vs expected"
+    heatmap). ``obs`` should be the observations the fit used (``t <= fit.as_of``).
+    """
+    if len(obs) == 0:
+        return np.zeros(0)
+    base = _base_rating(obs, rated=fit.rated, rating=fit.rating)
+    offset = _tag_mean(obs.tags.astype(np.float64)) @ fit.delta if use_tags else 0.0
+    b = np.asarray(fit.params.b_ctx, dtype=np.float64)[obs.context.astype(np.intp)]
+    return sigmoid(K * (base + fit.g + offset - obs.difficulty) + b)
 
 
 def _objective(

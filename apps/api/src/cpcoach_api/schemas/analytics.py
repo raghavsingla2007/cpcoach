@@ -79,11 +79,19 @@ class Overview(BaseModel):
 
 
 # ----------------------------------------------------------------------------- tags
+_EXPECTED = (
+    "Solve rate the skill model expects for these attempts from the handle's overall level "
+    "(rating at the time + global offset + context bias, no per-tag offsets), i.e. the mean "
+    "in-sample P(solve). Null for unrated problems or when it cannot be computed."
+)
+
+
 class TagCell(BaseModel):
     band_start: int | None = Field(description="Problem-rating band start; null = unrated.")
     attempts: int
     solved: int
     solve_rate: float | None
+    expected_rate: float | None = Field(default=None, description=_EXPECTED)
 
 
 class TagRow(BaseModel):
@@ -91,6 +99,9 @@ class TagRow(BaseModel):
     attempts: int
     solved: int
     solve_rate: float | None
+    expected_rate: float | None = Field(
+        default=None, description="Over the row's attempts on rated problems. " + _EXPECTED
+    )
     cells: list[TagCell] = Field(description="Non-empty bands only, in `bands` order.")
 
 

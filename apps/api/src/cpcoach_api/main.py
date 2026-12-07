@@ -77,7 +77,9 @@ def _lifespan(settings: Settings) -> Callable[[FastAPI], AbstractAsyncContextMan
             ContestService(app.state.db_sessions, cf) if app.state.db_sessions is not None else None
         )
         app.state.analytics = (
-            AnalyticsService(app.state.db_sessions) if app.state.db_sessions is not None else None
+            AnalyticsService(app.state.db_sessions, expected=app.state.recommender.expected_rates)
+            if app.state.db_sessions is not None
+            else None
         )
 
         catalog_task: asyncio.Task[None] | None = None
