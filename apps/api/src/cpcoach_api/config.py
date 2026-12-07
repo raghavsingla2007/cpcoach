@@ -43,6 +43,16 @@ class Settings(BaseSettings):
     # Large user.status bodies are several MB (PLAN.md §4: 60 s read timeout).
     cf_timeout_seconds: float = Field(default=60.0, gt=0)
 
+    # --- handle sync (POST /handles/{h}/sync)
+    # A sync within this many seconds of the last one returns stored data (no CF calls).
+    sync_debounce_seconds: float = Field(default=300.0, ge=0)
+    # GET /handles/{h} reports stale=true past this age; the web app then calls /sync.
+    handle_stale_seconds: float = Field(default=3600.0, gt=0)
+    # Incremental syncs page user.status by this many submissions...
+    sync_page_size: int = Field(default=200, ge=10, le=10000)
+    # ...for at most this many pages, then fetch the full history in one call instead.
+    sync_max_incremental_pages: int = Field(default=5, ge=1)
+
     # --- catalog (problemset.problems + contest.list), refreshed when older than this
     catalog_max_age_hours: float = Field(default=24.0, gt=0)
     # Check (and refresh if stale) in the background when the API starts.

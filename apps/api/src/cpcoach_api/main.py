@@ -19,9 +19,10 @@ from .db.session import create_engine, create_session_factory
 from .errors import register_error_handlers
 from .logging import configure_logging
 from .middleware import REQUEST_ID_HEADER, RequestContextMiddleware, UnhandledErrorMiddleware
-from .routers import health
+from .routers import handles, health
 from .services.catalog import refresh_catalog_in_background
 from .services.codeforces import CodeforcesGateway
+from .services.sync import HandleSyncService, SyncPolicy
 
 API_PREFIX = "/api/v1"
 
@@ -43,6 +44,20 @@ def _lifespan(settings: Settings) -> Callable[[FastAPI], AbstractAsyncContextMan
         # The process's only Codeforces client/limiter (1 uvicorn worker => global limiter).
         cf = CodeforcesGateway.from_settings(settings)
         app.state.cf = cf
+
+        app.state.sync = (
+            HandleSyncService(
+                app.state.db_sessions,
+                cf,
+                policy=SyncPolicy(
+                    debounce=timedelta(seconds=settings.sync_debounce_seconds),
+                    page_size=settings.sync_page_size,
+                    max_incremental_pages=settings.sync_max_incremental_pages,
+                ),
+            )
+            if app.state.db_sessions is not None
+            else None
+        )
 
         catalog_task: asyncio.Task[None] | None = None
         if app.state.db_sessions is not None and settings.catalog_sync_on_startup:
@@ -79,6 +94,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     v1 = APIRouter(prefix=API_PREFIX)
     v1.include_router(health.router)
+    v1.include_router(handles.router)
     app.include_router(v1)
 
     # add_middleware prepends: the last one added is the outermost.
